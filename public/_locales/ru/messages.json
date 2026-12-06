@@ -1,0 +1,272 @@
+{
+  "actionTitle": {
+    "message": "Создать Masked Email в Stalwart"
+  },
+  "btnAddDomain": {
+    "message": "Добавить"
+  },
+  "btnClearPrefixAria": {
+    "message": "Использовать случайный префикс сервера"
+  },
+  "btnCopyAgain": {
+    "message": "Копировать снова"
+  },
+  "btnCreate": {
+    "message": "Создать и скопировать"
+  },
+  "btnCreateAnother": {
+    "message": "Создать ещё"
+  },
+  "btnCreating": {
+    "message": "Создание..."
+  },
+  "btnOpenSettings": {
+    "message": "Открыть настройки"
+  },
+  "btnRemoveDomainAria": {
+    "message": "Удалить домен"
+  },
+  "btnResetAll": {
+    "message": "Сбросить настройки"
+  },
+  "btnSave": {
+    "message": "Проверить и сохранить"
+  },
+  "btnSaving": {
+    "message": "Проверка и сохранение..."
+  },
+  "btnSettings": {
+    "message": "Настройки"
+  },
+  "btnTestConnection": {
+    "message": "Проверить связь"
+  },
+  "btnTesting": {
+    "message": "Проверка..."
+  },
+  "copyFailed": {
+    "message": "Не удалось скопировать — используйте кнопку ниже"
+  },
+  "copySuccess": {
+    "message": "Скопировано в буфер обмена"
+  },
+  "domainAccountDefault": {
+    "message": "Основной домен аккаунта"
+  },
+  "domainAccountDefaultWithHost": {
+    "message": "По умолчанию ($DOMAIN$)",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "errApiKeyInvalid": {
+    "message": "API-ключ должен содержать 1–512 печатных ASCII-символов без пробелов."
+  },
+  "errApiKeyMissing": {
+    "message": "Введите API-ключ перед сохранением."
+  },
+  "errDescriptionInvalid": {
+    "message": "Описание не должно превышать 256 символов и содержать управляющие символы."
+  },
+  "errDomainDuplicate": {
+    "message": "Этот домен уже добавлен в список."
+  },
+  "errDomainLimit": {
+    "message": "Можно добавить не более 50 почтовых доменов."
+  },
+  "errEmailDomainInvalid": {
+    "message": "Укажите корректный домен в нижнем регистре (например, example.com)."
+  },
+  "errEmailPrefixInvalid": {
+    "message": "Префикс должен быть 1–64 символа (a–z, 0–9, _) и не начинаться с _."
+  },
+  "errExpirationInvalid": {
+    "message": "Срок должен состоять из целых чисел (Дн 0–3650, Час 0–23, Мин 0–59)."
+  },
+  "errForDomainInvalid": {
+    "message": "Поле «Для домена» должно быть корректным http:// или https:// URL без логина/пароля."
+  },
+  "errJmapCapabilityMissing": {
+    "message": "В JMAP-сессии сервера отсутствует расширение urn:stalwart:jmap."
+  },
+  "errJmapInvalidPayload": {
+    "message": "Сервер вернул неожиданный формат ответа JMAP."
+  },
+  "errJmapMethodFailed": {
+    "message": "Сервер отклонил создание адреса: $DETAIL$",
+    "placeholders": {
+      "detail": {
+        "content": "$1"
+      }
+    }
+  },
+  "errJmapNetwork": {
+    "message": "Сетевая ошибка при обращении к серверу Stalwart."
+  },
+  "errJmapResponseTooLarge": {
+    "message": "Ответ сервера превысил лимит безопасности 64 КБ."
+  },
+  "errJmapSameOrigin": {
+    "message": "Сервер вернул apiUrl с другим источником или без HTTPS."
+  },
+  "errJmapTimeout": {
+    "message": "Превышено время ожидания ответа от сервера Stalwart (10 сек)."
+  },
+  "errJmapUnauthorized": {
+    "message": "Ошибка авторизации. Проверьте API-ключ Stalwart и его права."
+  },
+  "errPermissionDenied": {
+    "message": "Доступ к хосту отклонён. Настройки не сохранены."
+  },
+  "errPermissionMissing": {
+    "message": "Отсутствует разрешение для хоста. Сбросьте и сохраните настройки заново."
+  },
+  "errServerUrlInvalid": {
+    "message": "URL сервера должен быть HTTPS-адресом без пути, параметров, фрагмента и учётных данных."
+  },
+  "errStorageCorrupted": {
+    "message": "Сохранённые настройки повреждены. Сбросьте и сохраните заново."
+  },
+  "errStorageFailure": {
+    "message": "Не удалось обратиться к хранилищу расширения."
+  },
+  "exp1d": {
+    "message": "1д"
+  },
+  "exp1h": {
+    "message": "1ч"
+  },
+  "exp7d": {
+    "message": "7д"
+  },
+  "exp15m": {
+    "message": "15м"
+  },
+  "exp30d": {
+    "message": "30д"
+  },
+  "expNever": {
+    "message": "Нет"
+  },
+  "extensionDescription": {
+    "message": "Создание защищённых адресов только для приёма почты на своём сервере Stalwart через JMAP."
+  },
+  "extensionName": {
+    "message": "Stalwart Masked Email"
+  },
+  "labelApiKey": {
+    "message": "API-ключ Stalwart"
+  },
+  "labelConfiguredServer": {
+    "message": "Сервер"
+  },
+  "labelDescription": {
+    "message": "Описание (необязательно)"
+  },
+  "labelEmailDomain": {
+    "message": "Почтовый домен"
+  },
+  "labelEmailDomains": {
+    "message": "Почтовые домены (необязательно)"
+  },
+  "labelEmailPrefix": {
+    "message": "Префикс адреса (необязательно)"
+  },
+  "labelExpiration": {
+    "message": "Срок действия"
+  },
+  "labelExpirationPresets": {
+    "message": "Пресеты срока действия"
+  },
+  "labelForDomain": {
+    "message": "Для сайта (необязательно)"
+  },
+  "labelPreview": {
+    "message": "Предпросмотр формата"
+  },
+  "labelServerUrl": {
+    "message": "URL сервера Stalwart"
+  },
+  "openPopupCommand": {
+    "message": "Открыть окно Stalwart Masked Email"
+  },
+  "optionsApiKeyHint": {
+    "message": "Поле только для записи. В Stalwart выберите «Replace permissions» и выдайте только: «Sign in to the server» + «Masked emails Management: Create masked emails»."
+  },
+  "optionsApiKeyPlaceholder": {
+    "message": "Вставьте ключ API_..."
+  },
+  "optionsDomainsHint": {
+    "message": "Добавьте дополнительные домены аккаунта Stalwart для быстрого выбора в окне создания."
+  },
+  "optionsServerHint": {
+    "message": "Только HTTPS (например, https://mail.example.com). Доступ запрашивается только для этого хоста."
+  },
+  "optionsSubtitle": {
+    "message": "Подключение с минимальными правами к вашему серверу Stalwart JMAP"
+  },
+  "optionsTitle": {
+    "message": "Настройки Stalwart Masked Email"
+  },
+  "placeholderDescription": {
+    "message": "напр. Магазин Example"
+  },
+  "placeholderEmailPrefix": {
+    "message": "Оставьте пустым для 16 случайных символов"
+  },
+  "placeholderNewDomain": {
+    "message": "alias.example.org"
+  },
+  "popupSubtitle": {
+    "message": "Алиас только для приёма через JMAP"
+  },
+  "popupTitle": {
+    "message": "Masked Email"
+  },
+  "prefixHintEmpty": {
+    "message": "При пустом префиксе Stalwart сгенерирует случайный префикс из 16 символов."
+  },
+  "resultExpires": {
+    "message": "Истекает: $EXPIRES$",
+    "placeholders": {
+      "expires": {
+        "content": "$1"
+      }
+    }
+  },
+  "resultTitle": {
+    "message": "Masked Email создан"
+  },
+  "statusConfigured": {
+    "message": "Настроен"
+  },
+  "statusConnectionOk": {
+    "message": "Соединение подтверждено. Поддержка Stalwart JMAP активна."
+  },
+  "statusDomainsSaved": {
+    "message": "Список почтовых доменов обновлён."
+  },
+  "statusNotConfigured": {
+    "message": "Не настроен"
+  },
+  "statusResetOk": {
+    "message": "Все настройки удалены, разрешение для хоста отозвано."
+  },
+  "statusSaved": {
+    "message": "Соединение подтверждено и настройки сохранены."
+  },
+  "unconfiguredText": {
+    "message": "Укажите URL сервера Stalwart и API-ключ перед созданием адресов."
+  },
+  "unitDays": {
+    "message": "Дн"
+  },
+  "unitHours": {
+    "message": "Час"
+  },
+  "unitMinutes": {
+    "message": "Мин"
+  }
+}

@@ -1,0 +1,272 @@
+{
+  "actionTitle": {
+    "message": "Stalwart Masked Email erstellen"
+  },
+  "btnAddDomain": {
+    "message": "Hinzufügen"
+  },
+  "btnClearPrefixAria": {
+    "message": "Zufälliges Präfix vom Server verwenden"
+  },
+  "btnCopyAgain": {
+    "message": "Erneut kopieren"
+  },
+  "btnCreate": {
+    "message": "Erstellen & Kopieren"
+  },
+  "btnCreateAnother": {
+    "message": "Weitere erstellen"
+  },
+  "btnCreating": {
+    "message": "Wird erstellt..."
+  },
+  "btnOpenSettings": {
+    "message": "Einstellungen öffnen"
+  },
+  "btnRemoveDomainAria": {
+    "message": "Domain entfernen"
+  },
+  "btnResetAll": {
+    "message": "Alle Einstellungen zurücksetzen"
+  },
+  "btnSave": {
+    "message": "Prüfen & Speichern"
+  },
+  "btnSaving": {
+    "message": "Wird geprüft & gespeichert..."
+  },
+  "btnSettings": {
+    "message": "Einstellungen"
+  },
+  "btnTestConnection": {
+    "message": "Verbindung testen"
+  },
+  "btnTesting": {
+    "message": "Wird getestet..."
+  },
+  "copyFailed": {
+    "message": "Kopieren fehlgeschlagen — Schaltfläche unten nutzen"
+  },
+  "copySuccess": {
+    "message": "In die Zwischenablage kopiert"
+  },
+  "domainAccountDefault": {
+    "message": "Konto-Standard"
+  },
+  "domainAccountDefaultWithHost": {
+    "message": "Konto-Standard ($DOMAIN$)",
+    "placeholders": {
+      "domain": {
+        "content": "$1"
+      }
+    }
+  },
+  "errApiKeyInvalid": {
+    "message": "Der API-Schlüssel muss 1–512 druckbare ASCII-Zeichen ohne Leerzeichen enthalten."
+  },
+  "errApiKeyMissing": {
+    "message": "Geben Sie einen API-Schlüssel ein oder speichern Sie einen vorhandenen Schlüssel."
+  },
+  "errDescriptionInvalid": {
+    "message": "Die Beschreibung darf höchstens 256 Zeichen ohne Steuerzeichen enthalten."
+  },
+  "errDomainDuplicate": {
+    "message": "Diese Domain ist bereits in der Liste."
+  },
+  "errDomainLimit": {
+    "message": "Sie können höchstens 50 E-Mail-Domains konfigurieren."
+  },
+  "errEmailDomainInvalid": {
+    "message": "Die E-Mail-Domain muss ein gültiger Domainname in Kleinbuchstaben sein (z. B. example.com)."
+  },
+  "errEmailPrefixInvalid": {
+    "message": "Das Präfix darf 1–64 Zeichen (a–z, 0–9, _) enthalten und nicht mit _ beginnen."
+  },
+  "errExpirationInvalid": {
+    "message": "Ablaufwerte müssen gültige ganze Zahlen sein (Tage 0–3650, Std. 0–23, Min. 0–59)."
+  },
+  "errForDomainInvalid": {
+    "message": "„Für Domain“ muss eine gültige http://- oder https://-URL ohne Zugangsdaten sein."
+  },
+  "errJmapCapabilityMissing": {
+    "message": "Die JMAP-Sitzung des Servers stellt urn:stalwart:jmap nicht bereit."
+  },
+  "errJmapInvalidPayload": {
+    "message": "Der Server hat ein unerwartetes JMAP-Antwortformat zurückgegeben."
+  },
+  "errJmapMethodFailed": {
+    "message": "Der Server hat das Erstellen der Masken-Adresse abgelehnt: $DETAIL$",
+    "placeholders": {
+      "detail": {
+        "content": "$1"
+      }
+    }
+  },
+  "errJmapNetwork": {
+    "message": "Netzwerkfehler bei der Verbindung zum Stalwart-Server."
+  },
+  "errJmapResponseTooLarge": {
+    "message": "Die Serverantwort hat das Sicherheitslimit von 64 KB überschritten."
+  },
+  "errJmapSameOrigin": {
+    "message": "Der Server hat eine originfremde oder nicht-HTTPS apiUrl zurückgegeben."
+  },
+  "errJmapTimeout": {
+    "message": "Zeitüberschreitung bei der Anfrage an den Stalwart-Server nach 10 Sekunden."
+  },
+  "errJmapUnauthorized": {
+    "message": "Authentifizierung fehlgeschlagen. Prüfen Sie API-Schlüssel und Berechtigungen."
+  },
+  "errPermissionDenied": {
+    "message": "Host-Berechtigung wurde verweigert. Einstellungen wurden nicht gespeichert."
+  },
+  "errPermissionMissing": {
+    "message": "Host-Berechtigung für den konfigurierten Server fehlt. Bitte erneut speichern."
+  },
+  "errServerUrlInvalid": {
+    "message": "Die Server-URL muss ein HTTPS-Origin ohne Pfad, Query, Fragment oder Zugangsdaten sein."
+  },
+  "errStorageCorrupted": {
+    "message": "Gespeicherte Einstellungen sind ungültig oder beschädigt. Bitte erneut speichern."
+  },
+  "errStorageFailure": {
+    "message": "Zugriff auf den Erweiterungsspeicher fehlgeschlagen."
+  },
+  "exp1d": {
+    "message": "1T"
+  },
+  "exp1h": {
+    "message": "1h"
+  },
+  "exp7d": {
+    "message": "7T"
+  },
+  "exp15m": {
+    "message": "15m"
+  },
+  "exp30d": {
+    "message": "30T"
+  },
+  "expNever": {
+    "message": "Nie"
+  },
+  "extensionDescription": {
+    "message": "Erstellt reine Empfangs-Masken-Adressen auf einem selbst gehosteten Stalwart-Mailserver über JMAP."
+  },
+  "extensionName": {
+    "message": "Stalwart Masked Email"
+  },
+  "labelApiKey": {
+    "message": "Stalwart-API-Schlüssel"
+  },
+  "labelConfiguredServer": {
+    "message": "Server"
+  },
+  "labelDescription": {
+    "message": "Beschreibung (optional)"
+  },
+  "labelEmailDomain": {
+    "message": "E-Mail-Domain"
+  },
+  "labelEmailDomains": {
+    "message": "E-Mail-Domains (optional)"
+  },
+  "labelEmailPrefix": {
+    "message": "E-Mail-Präfix (optional)"
+  },
+  "labelExpiration": {
+    "message": "Ablauf"
+  },
+  "labelExpirationPresets": {
+    "message": "Ablauf-Voreinstellungen"
+  },
+  "labelForDomain": {
+    "message": "Für Domain (optional)"
+  },
+  "labelPreview": {
+    "message": "Formatvorschau"
+  },
+  "labelServerUrl": {
+    "message": "Stalwart-Server-URL"
+  },
+  "openPopupCommand": {
+    "message": "Popup von Stalwart Masked Email öffnen"
+  },
+  "optionsApiKeyHint": {
+    "message": "Nur-Schreiben-Feld. Wählen Sie in Stalwart „Replace permissions“ mit nur: „Sign in to the server“ + „Masked emails Management: Create masked emails“."
+  },
+  "optionsApiKeyPlaceholder": {
+    "message": "API_...-Schlüssel zum Setzen einfügen"
+  },
+  "optionsDomainsHint": {
+    "message": "Fügen Sie weitere für Ihr Stalwart-Konto freigegebene Domains hinzu, um sie im Popup auszuwählen."
+  },
+  "optionsServerHint": {
+    "message": "Nur HTTPS-Origin (z. B. https://mail.example.com). Zugriff wird nur für diesen Host angefordert."
+  },
+  "optionsSubtitle": {
+    "message": "Minimal berechtigte Verbindung zu Ihrem Stalwart-JMAP-Server"
+  },
+  "optionsTitle": {
+    "message": "Stalwart Masked Email – Einstellungen"
+  },
+  "placeholderDescription": {
+    "message": "z. B. Shop Example"
+  },
+  "placeholderEmailPrefix": {
+    "message": "Leer lassen für 16 zufällige Zeichen"
+  },
+  "placeholderNewDomain": {
+    "message": "alias.example.org"
+  },
+  "popupSubtitle": {
+    "message": "Nur-Empfangs-Alias über JMAP"
+  },
+  "popupTitle": {
+    "message": "Masked Email"
+  },
+  "prefixHintEmpty": {
+    "message": "Ohne Präfix erzeugt Stalwart ein zufälliges 16-stelliges Präfix."
+  },
+  "resultExpires": {
+    "message": "Läuft ab: $EXPIRES$",
+    "placeholders": {
+      "expires": {
+        "content": "$1"
+      }
+    }
+  },
+  "resultTitle": {
+    "message": "Masked Email erstellt"
+  },
+  "statusConfigured": {
+    "message": "Konfiguriert"
+  },
+  "statusConnectionOk": {
+    "message": "Verbindung bestätigt. Stalwart-JMAP-Funktion ist aktiv."
+  },
+  "statusDomainsSaved": {
+    "message": "E-Mail-Domains aktualisiert."
+  },
+  "statusNotConfigured": {
+    "message": "Nicht konfiguriert"
+  },
+  "statusResetOk": {
+    "message": "Alle Einstellungen gelöscht und Host-Berechtigung widerrufen."
+  },
+  "statusSaved": {
+    "message": "Verbindung bestätigt und Einstellungen gespeichert."
+  },
+  "unconfiguredText": {
+    "message": "Konfigurieren Sie Ihre Stalwart-Server-URL und Ihren API-Schlüssel, bevor Sie Masken-Adressen erstellen."
+  },
+  "unitDays": {
+    "message": "Tage"
+  },
+  "unitHours": {
+    "message": "Std."
+  },
+  "unitMinutes": {
+    "message": "Min."
+  }
+}

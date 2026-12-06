@@ -1,0 +1,22 @@
+{
+  "devDependencies": {
+    "@vitest/coverage-v8": "^5.1.2",
+    "happy-dom": "^21.0.4",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2",
+    "web-ext": "^10.8.0"
+  },
+  "name": "stalwart-masked-email",
+  "private": true,
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "coverage": "vitest run --coverage",
+    "lint": "biome ci --error-on-warnings .",
+    "lint:ext": "web-ext lint --source-dir dist --warnings-as-errors",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}

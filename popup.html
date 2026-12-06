@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0"
+    >
+    <title data-i18n="popupTitle">Masked Email</title>
+    <link
+      rel="stylesheet"
+      href="./src/ui/styles.css"
+    >
+  </head>
+  <body
+    class="page-popup"
+    data-popup-root="true"
+  >
+    <main class="popup-shell">
+      <header class="popup-header">
+        <div class="brand-row">
+          <img
+            class="brand-icon"
+            src="./icons/icon.svg"
+            alt=""
+            width="32"
+            height="32"
+          >
+          <div>
+            <h1
+              class="popup-title"
+              data-i18n="popupTitle"
+            >
+              Masked Email
+            </h1>
+            <p
+              class="popup-subtitle"
+              data-i18n="popupSubtitle"
+            >
+              Receive-only alias via JMAP
+            </p>
+          </div>
+        </div>
+        <button
+          id="open-settings-header"
+          class="btn btn-ghost"
+          type="button"
+          data-i18n="btnSettings"
+        >
+          Settings
+        </button>
+      </header>
+
+      <section
+        id="unconfigured-panel"
+        class="card"
+        hidden
+      >
+        <p
+          class="notice-text"
+          data-i18n="unconfiguredText"
+        >
+          Configure your Stalwart server URL and API key before creating masked emails.
+        </p>
+        <button
+          id="open-settings-cta"
+          class="btn btn-primary btn-full"
+          type="button"
+          data-i18n="btnOpenSettings"
+        >
+          Open Settings
+        </button>
+      </section>
+
+      <section
+        id="form-panel"
+        class="card"
+        hidden
+      >
+        <form
+          id="create-form"
+          class="stack-form"
+          novalidate
+        >
+          <div class="preview-box">
+            <span
+              class="preview-label"
+              data-i18n="labelPreview"
+            >
+              Format Preview
+            </span>
+            <code
+              id="address-preview"
+              class="preview-value"
+            ></code>
+          </div>
+
+          <div class="field">
+            <label
+              class="field-label"
+              for="email-prefix"
+              data-i18n="labelEmailPrefix"
+            >
+              Email Prefix (optional)
+            </label>
+            <div class="input-group">
+              <input
+                id="email-prefix"
+                class="text-input"
+                type="text"
+                maxlength="64"
+                data-i18n-placeholder="placeholderEmailPrefix"
+                placeholder="Leave blank for random 16 chars"
+                autocomplete="off"
+                spellcheck="false"
+              >
+              <button
+                id="clear-prefix-button"
+                class="btn btn-icon"
+                type="button"
+                data-i18n-aria-label="btnClearPrefixAria"
+                aria-label="Use server-generated random prefix"
+              >
+                ×
+              </button>
+            </div>
+            <p
+              id="prefix-feedback"
+              class="field-hint"
+              data-i18n="prefixHintEmpty"
+            >
+              Blank prefix lets Stalwart generate a random 16-character prefix.
+            </p>
+          </div>
+
+          <div
+            id="email-domain-field"
+            class="field"
+            hidden
+          >
+            <label
+              class="field-label"
+              for="email-domain"
+              data-i18n="labelEmailDomain"
+            >
+              Email Domain
+            </label>
+            <select
+              id="email-domain"
+              class="select-input"
+            ></select>
+          </div>
+
+          <div class="field">
+            <label
+              class="field-label"
+              for="description"
+              data-i18n="labelDescription"
+            >
+              Description (optional)
+            </label>
+            <input
+              id="description"
+              class="text-input"
+              type="text"
+              maxlength="256"
+              data-i18n-placeholder="placeholderDescription"
+              placeholder="e.g. Shop Example"
+              autocomplete="off"
+            >
+          </div>
+
+          <div class="field">
+            <label
+              class="field-label"
+              for="for-domain"
+              data-i18n="labelForDomain"
+            >
+              For Domain (optional)
+            </label>
+            <input
+              id="for-domain"
+              class="text-input"
+              type="url"
+              placeholder="https://shop.example.org"
+              autocomplete="off"
+              spellcheck="false"
+            >
+          </div>
+
+          <div class="field">
+            <span
+              class="field-label"
+              data-i18n="labelExpiration"
+            >
+              Expiration
+            </span>
+            <fieldset
+              class="preset-row"
+              data-i18n-aria-label="labelExpirationPresets"
+              aria-label="Expiration presets"
+            >
+              <button
+                class="preset-btn preset-btn-active"
+                type="button"
+                data-exp-preset="true"
+                data-exp-days="0"
+                data-exp-hours="0"
+                data-exp-minutes="0"
+                data-i18n="expNever"
+              >
+                Never
+              </button>
+              <button
+                class="preset-btn"
+                type="button"
+                data-exp-preset="true"
+                data-exp-days="0"
+                data-exp-hours="0"
+                data-exp-minutes="15"
+                data-i18n="exp15m"
+              >
+                15m
+              </button>
+              <button
+                class="preset-btn"
+                type="button"
+                data-exp-preset="true"
+                data-exp-days="0"
+                data-exp-hours="1"
+                data-exp-minutes="0"
+                data-i18n="exp1h"
+              >
+                1h
+              </button>
+              <button
+                class="preset-btn"
+                type="button"
+                data-exp-preset="true"
+                data-exp-days="1"
+                data-exp-hours="0"
+                data-exp-minutes="0"
+                data-i18n="exp1d"
+              >
+                1d
+              </button>
+              <button
+                class="preset-btn"
+                type="button"
+                data-exp-preset="true"
+                data-exp-days="7"
+                data-exp-hours="0"
+                data-exp-minutes="0"
+                data-i18n="exp7d"
+              >
+                7d
+              </button>
+              <button
+                class="preset-btn"
+                type="button"
+                data-exp-preset="true"
+                data-exp-days="30"
+                data-exp-hours="0"
+                data-exp-minutes="0"
+                data-i18n="exp30d"
+              >
+                30d
+              </button>
+            </fieldset>
+            <div class="duration-grid">
+              <label class="duration-cell">
+                <input
+                  id="exp-days"
+                  class="duration-input"
+                  type="number"
+                  min="0"
+                  max="3650"
+                  step="1"
+                  value="0"
+                  inputmode="numeric"
+                >
+                <span
+                  class="duration-unit"
+                  data-i18n="unitDays"
+                >
+                  Days
+                </span>
+              </label>
+              <label class="duration-cell">
+                <input
+                  id="exp-hours"
+                  class="duration-input"
+                  type="number"
+                  min="0"
+                  max="23"
+                  step="1"
+                  value="0"
+                  inputmode="numeric"
+                >
+                <span
+                  class="duration-unit"
+                  data-i18n="unitHours"
+                >
+                  Hours
+                </span>
+              </label>
+              <label class="duration-cell">
+                <input
+                  id="exp-minutes"
+                  class="duration-input"
+                  type="number"
+                  min="0"
+                  max="59"
+                  step="1"
+                  value="0"
+                  inputmode="numeric"
+                >
+                <span
+                  class="duration-unit"
+                  data-i18n="unitMinutes"
+                >
+                  Min
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <button
+            id="create-button"
+            class="btn btn-primary btn-full"
+            type="submit"
+            data-i18n="btnCreate"
+          >
+            Create & Copy
+          </button>
+        </form>
+      </section>
+
+      <section
+        id="result-panel"
+        class="card"
+        hidden
+      >
+        <p
+          class="result-title"
+          data-i18n="resultTitle"
+        >
+          Masked Email Created
+        </p>
+        <code
+          id="generated-email"
+          class="generated-email"
+        ></code>
+        <p
+          id="result-expiration"
+          class="result-expiration"
+          hidden
+        ></p>
+        <p
+          id="copy-status"
+          class="copy-status"
+        ></p>
+        <div class="button-row">
+          <button
+            id="copy-again-button"
+            class="btn btn-primary"
+            type="button"
+            data-i18n="btnCopyAgain"
+          >
+            Copy Again
+          </button>
+          <button
+            id="create-another-button"
+            class="btn btn-secondary"
+            type="button"
+            data-i18n="btnCreateAnother"
+          >
+            Create Another
+          </button>
+        </div>
+      </section>
+
+      <div
+        id="popup-status"
+        class="status-banner"
+        role="alert"
+        aria-live="polite"
+        hidden
+      ></div>
+    </main>
+
+    <script
+      type="module"
+      src="./src/ui/popup.ts"
+    ></script>
+  </body>
+</html>

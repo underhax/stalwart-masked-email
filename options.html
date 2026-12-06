@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0"
+    >
+    <title data-i18n="optionsTitle">Stalwart Masked Email Settings</title>
+    <link
+      rel="stylesheet"
+      href="./src/ui/styles.css"
+    >
+  </head>
+  <body
+    class="page-options"
+    data-options-root="true"
+  >
+    <main class="options-shell">
+      <header class="page-header">
+        <div class="brand-row">
+          <img
+            class="brand-icon"
+            src="./icons/icon.svg"
+            alt=""
+            width="40"
+            height="40"
+          >
+          <div>
+            <h1
+              class="page-title"
+              data-i18n="optionsTitle"
+            >
+              Stalwart Masked Email Settings
+            </h1>
+            <p
+              class="page-subtitle"
+              data-i18n="optionsSubtitle"
+            >
+              Least-privilege connection to your Stalwart JMAP server
+            </p>
+          </div>
+        </div>
+      </header>
+
+      <section class="card">
+        <div
+          id="setup-section"
+          class="section-stack"
+          hidden
+        >
+          <form
+            id="options-form"
+            class="stack-form"
+            novalidate
+          >
+            <div class="field">
+              <label
+                class="field-label"
+                for="server-url"
+                data-i18n="labelServerUrl"
+              >
+                Stalwart Server URL
+              </label>
+              <input
+                id="server-url"
+                class="text-input"
+                type="url"
+                placeholder="https://mail.example.com"
+                autocomplete="off"
+                spellcheck="false"
+                required
+              >
+              <p
+                class="field-hint"
+                data-i18n="optionsServerHint"
+              >
+                HTTPS origin only (for example, https://mail.example.com). Host access is requested
+                only for this origin.
+              </p>
+            </div>
+
+            <div class="field">
+              <div class="label-row">
+                <label
+                  class="field-label"
+                  for="api-key"
+                  data-i18n="labelApiKey"
+                >
+                  Stalwart API Key
+                </label>
+                <span
+                  id="api-key-badge"
+                  class="status-badge"
+                  data-i18n="statusNotConfigured"
+                >
+                  Not configured
+                </span>
+              </div>
+              <input
+                id="api-key"
+                class="text-input"
+                type="password"
+                data-i18n-placeholder="optionsApiKeyPlaceholder"
+                placeholder="Paste API_... key to set or rotate"
+                autocomplete="new-password"
+                spellcheck="false"
+              >
+              <p
+                class="field-hint"
+                data-i18n="optionsApiKeyHint"
+              >
+                Write-only field. In Stalwart, use Replace permissions with only: Sign in to the
+                server + Masked emails Management: Create masked emails.
+              </p>
+            </div>
+
+            <button
+              id="save-button"
+              class="btn btn-primary btn-full"
+              type="submit"
+              data-i18n="btnSave"
+              disabled
+            >
+              Verify & Save
+            </button>
+          </form>
+        </div>
+
+        <div
+          id="configured-section"
+          class="section-stack"
+          hidden
+        >
+          <div class="summary-card">
+            <div class="summary-row">
+              <span
+                class="field-label"
+                data-i18n="labelConfiguredServer"
+              >
+                Server
+              </span>
+              <code
+                id="configured-server"
+                class="summary-value"
+              ></code>
+            </div>
+            <div class="summary-row">
+              <span
+                class="field-label"
+                data-i18n="labelApiKey"
+              >
+                Stalwart API Key
+              </span>
+              <span
+                class="status-badge status-badge-active"
+                data-i18n="statusConfigured"
+              >
+                Configured
+              </span>
+            </div>
+          </div>
+
+          <div class="button-row">
+            <button
+              id="test-button"
+              class="btn btn-secondary"
+              type="button"
+              data-i18n="btnTestConnection"
+            >
+              Test Connection
+            </button>
+            <button
+              id="reset-button"
+              class="btn btn-danger-outline"
+              type="button"
+              data-i18n="btnResetAll"
+            >
+              Reset All Settings
+            </button>
+          </div>
+
+          <div class="domains-section">
+            <span
+              class="field-label"
+              data-i18n="labelEmailDomains"
+            >
+              Email Domains (optional)
+            </span>
+            <p
+              class="field-hint"
+              data-i18n="optionsDomainsHint"
+            >
+              Add extra domains enabled on your Stalwart account to select them from the popup.
+            </p>
+            <form
+              id="add-domain-form"
+              class="input-group"
+              novalidate
+            >
+              <input
+                id="new-domain-input"
+                class="text-input"
+                type="text"
+                data-i18n-placeholder="placeholderNewDomain"
+                placeholder="alias.example.org"
+                autocomplete="off"
+                spellcheck="false"
+              >
+              <button
+                id="add-domain-button"
+                class="btn btn-secondary"
+                type="submit"
+                data-i18n="btnAddDomain"
+              >
+                Add
+              </button>
+            </form>
+            <fieldset
+              id="domain-list"
+              class="domain-list"
+              data-i18n-aria-label="labelEmailDomains"
+              aria-label="Email Domains (optional)"
+            ></fieldset>
+          </div>
+        </div>
+
+        <div
+          id="options-status"
+          class="status-banner"
+          role="status"
+          aria-live="polite"
+          hidden
+        ></div>
+      </section>
+    </main>
+
+    <script
+      type="module"
+      src="./src/ui/options.ts"
+    ></script>
+  </body>
+</html>

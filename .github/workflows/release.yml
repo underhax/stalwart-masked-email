@@ -161,7 +161,7 @@ jobs:
           target_commitish: ${{ github.sha }}
           generate_release_notes: true
           fail_on_unmatched_files: true
-          files: release_assets/*
+          files: release_assets/*.zip
 
   publish-amo:
     name: Publish to Mozilla Add-ons

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import type { BrowserAdapter } from '../src/adapter/firefox.ts';
-import type { FetchFn } from '../src/core/types.ts';
+import type { ActiveTabContext, FetchFn, StoragePort } from '../src/core/types.ts';
 
 export const SYNTHETIC_API_KEY: string = 'API_test_key_0123456789abcdef';
 export const SYNTHETIC_SERVER_ORIGIN: string = 'https://mail.example.com';
@@ -9,9 +9,11 @@ export const SYNTHETIC_API_URL: string = 'https://mail.example.com/jmap/';
 export const SYNTHETIC_MASKED_EMAIL: string = 'shopexampleorg.randcode123456@example.com';
 
 export interface FakeAdapterOptions {
+  readonly activeTabIncognito?: boolean;
   readonly activeTabUrl?: string | undefined;
   readonly clipboardResult?: boolean;
   readonly fetchHttp?: FetchFn;
+  readonly initialSessionStorage?: Record<string, unknown>;
   readonly initialStorage?: Record<string, unknown>;
   readonly permissionGranted?: boolean;
   readonly permissionsGrantedSet?: Set<string>;
@@ -20,9 +22,9 @@ export interface FakeAdapterOptions {
 export interface FakeAdapterHarness {
   readonly adapter: BrowserAdapter;
   readonly clipboardCalls: string[];
-  readonly openOptionsCalls: number;
   readonly permissionRequests: string[];
   readonly permissionRevocations: string[];
+  readonly sessionStorageState: Map<string, unknown>;
   readonly storageState: Map<string, unknown>;
   getClosePopupCount: () => number;
   getOpenOptionsCount: () => number;
@@ -32,9 +34,34 @@ function defaultNoopFetch(): Promise<Response> {
   return Promise.reject(new Error('Unexpected fetch call in test'));
 }
 
+function createMapStoragePort(state: Map<string, unknown>): StoragePort {
+  async function getStorage(key: string): Promise<unknown> {
+    return state.get(key);
+  }
+
+  async function setStorage(items: Record<string, unknown>): Promise<void> {
+    for (const [k, v] of Object.entries(items)) {
+      state.set(k, v);
+    }
+  }
+
+  async function removeStorage(key: string): Promise<void> {
+    state.delete(key);
+  }
+
+  return {
+    get: getStorage,
+    remove: removeStorage,
+    set: setStorage,
+  };
+}
+
 export function createFakeAdapter(options: FakeAdapterOptions = {}): FakeAdapterHarness {
   const storageState: Map<string, unknown> = new Map<string, unknown>(
     Object.entries(options.initialStorage ?? {}),
+  );
+  const sessionStorageState: Map<string, unknown> = new Map<string, unknown>(
+    Object.entries(options.initialSessionStorage ?? {}),
   );
   const grantedOrigins: Set<string> = new Set<string>(options.permissionsGrantedSet ?? []);
   const permissionRequests: string[] = [];
@@ -42,20 +69,6 @@ export function createFakeAdapter(options: FakeAdapterOptions = {}): FakeAdapter
   const clipboardCalls: string[] = [];
   let closePopupCalls: number = 0;
   let openOptionsCalls: number = 0;
-
-  async function getStorage(key: string): Promise<unknown> {
-    return storageState.get(key);
-  }
-
-  async function setStorage(items: Record<string, unknown>): Promise<void> {
-    for (const [k, v] of Object.entries(items)) {
-      storageState.set(k, v);
-    }
-  }
-
-  async function removeStorage(key: string): Promise<void> {
-    storageState.delete(key);
-  }
 
   async function containsOrigin(origin: string): Promise<boolean> {
     return grantedOrigins.has(origin);
@@ -75,8 +88,12 @@ export function createFakeAdapter(options: FakeAdapterOptions = {}): FakeAdapter
     return grantedOrigins.delete(origin);
   }
 
-  async function getActiveTabUrl(): Promise<string | undefined> {
-    return options.activeTabUrl;
+  async function getActiveTabContext(): Promise<ActiveTabContext> {
+    const incognito: boolean = options.activeTabIncognito === true;
+    if (typeof options.activeTabUrl === 'string') {
+      return { incognito, url: options.activeTabUrl };
+    }
+    return { incognito };
   }
 
   async function openOptionsPage(): Promise<void> {
@@ -104,26 +121,23 @@ export function createFakeAdapter(options: FakeAdapterOptions = {}): FakeAdapter
       closePopup,
       copyToClipboard,
       fetchHttp: options.fetchHttp ?? defaultNoopFetch,
-      getActiveTabUrl,
+      getActiveTabContext,
       openOptionsPage,
       permissions: {
         containsOrigin,
         removeOrigin,
         requestOrigin,
       },
-      storage: {
-        get: getStorage,
-        remove: removeStorage,
-        set: setStorage,
-      },
+      sessionStorage: createMapStoragePort(sessionStorageState),
+      storage: createMapStoragePort(storageState),
       translate,
     },
     clipboardCalls,
     getClosePopupCount: () => closePopupCalls,
     getOpenOptionsCount: () => openOptionsCalls,
-    openOptionsCalls,
     permissionRequests,
     permissionRevocations,
+    sessionStorageState,
     storageState,
   };
 }

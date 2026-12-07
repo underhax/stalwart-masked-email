@@ -102,7 +102,7 @@
                 class="text-input"
                 type="password"
                 data-i18n-placeholder="optionsApiKeyPlaceholder"
-                placeholder="Paste API_... key to set or rotate"
+                placeholder="Paste API_... key for this browser session"
                 autocomplete="new-password"
                 spellcheck="false"
               >
@@ -110,8 +110,9 @@
                 class="field-hint"
                 data-i18n="optionsApiKeyHint"
               >
-                Write-only field. In Stalwart, use Replace permissions with only: Sign in to the
-                server + Masked emails Management: Create masked emails.
+                Stored in session memory only (never written to disk). In Stalwart, use Replace
+                permissions with only: Sign in to the server + Masked emails Management: Create
+                masked emails.
               </p>
             </div>
 
@@ -153,12 +154,60 @@
                 Stalwart API Key
               </span>
               <span
-                class="status-badge status-badge-active"
-                data-i18n="statusConfigured"
+                id="session-status-badge"
+                class="status-badge"
+                data-i18n="statusSessionLocked"
               >
-                Configured
+                Session locked
               </span>
             </div>
+          </div>
+
+          <div
+            id="unlock-section"
+            class="unlock-section"
+            hidden
+          >
+            <form
+              id="unlock-form"
+              class="stack-form"
+              novalidate
+            >
+              <div class="field">
+                <label
+                  class="field-label"
+                  for="unlock-api-key"
+                  data-i18n="labelApiKey"
+                >
+                  Stalwart API Key
+                </label>
+                <input
+                  id="unlock-api-key"
+                  class="text-input"
+                  type="password"
+                  data-i18n-placeholder="optionsApiKeyPlaceholder"
+                  placeholder="Paste API_... key for this browser session"
+                  autocomplete="new-password"
+                  spellcheck="false"
+                >
+                <p
+                  class="field-hint"
+                  data-i18n="optionsUnlockHint"
+                >
+                  Enter your API key to unlock this browser session. The key stays in memory until
+                  Firefox closes or you end the session.
+                </p>
+              </div>
+              <button
+                id="unlock-button"
+                class="btn btn-primary btn-full"
+                type="submit"
+                data-i18n="btnUnlock"
+                disabled
+              >
+                Verify & Unlock Session
+              </button>
+            </form>
           </div>
 
           <div class="button-row">
@@ -169,6 +218,14 @@
               data-i18n="btnTestConnection"
             >
               Test Connection
+            </button>
+            <button
+              id="end-session-button"
+              class="btn btn-secondary"
+              type="button"
+              data-i18n="btnEndSession"
+            >
+              End Session
             </button>
             <button
               id="reset-button"

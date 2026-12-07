@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { SESSION_AUTH_STORAGE_KEY, SESSION_EMAILS_STORAGE_KEY } from '../src/core/session.ts';
 import {
   loadStoredSettings,
   MAX_EMAIL_DOMAINS,
@@ -7,6 +8,7 @@ import {
   SETTINGS_STORAGE_KEY,
   saveDomainSettings,
   toSettingsView,
+  updateAccountDomain,
   validateSaveSettingsInput,
 } from '../src/core/storage.ts';
 import { createFakeAdapter, SYNTHETIC_API_KEY, SYNTHETIC_SERVER_ORIGIN } from './helpers.ts';
@@ -16,7 +18,7 @@ afterEach(() => {
 });
 
 describe('storage parsing and settings lifecycle', () => {
-  it('loads valid settings, returns null when empty, and migrates legacy defaultEmailDomain', async () => {
+  it('loads valid non-secret settings, returns null when empty, and scrubs legacy apiKey from disk', async () => {
     const emptyHarness = createFakeAdapter();
     expect(await loadStoredSettings(emptyHarness.adapter.storage)).toEqual({
       ok: true,
@@ -27,7 +29,6 @@ describe('storage parsing and settings lifecycle', () => {
       initialStorage: {
         [SETTINGS_STORAGE_KEY]: {
           accountDomain: 'example.com',
-          apiKey: SYNTHETIC_API_KEY,
           defaultEmailDomain: 'example.com',
           emailDomains: ['example.com', 'alias.example.org'],
           serverOrigin: SYNTHETIC_SERVER_ORIGIN,
@@ -36,7 +37,6 @@ describe('storage parsing and settings lifecycle', () => {
     });
     const expectedSettings = {
       accountDomain: 'example.com',
-      apiKey: SYNTHETIC_API_KEY,
       defaultEmailDomain: 'example.com',
       emailDomains: ['example.com', 'alias.example.org'],
       serverOrigin: SYNTHETIC_SERVER_ORIGIN,
@@ -45,41 +45,31 @@ describe('storage parsing and settings lifecycle', () => {
       ok: true,
       value: expectedSettings,
     });
-    expect(toSettingsView(expectedSettings)).toEqual({
+    expect(toSettingsView(expectedSettings, true)).toEqual({
       accountDomain: 'example.com',
       defaultEmailDomain: 'example.com',
       emailDomains: ['example.com', 'alias.example.org'],
-      hasApiKey: true,
+      hasSessionKey: true,
+      isConfigured: true,
       serverOrigin: SYNTHETIC_SERVER_ORIGIN,
     });
-
-    expect(toSettingsView(null)).toEqual({
+    expect(toSettingsView(expectedSettings, false)).toEqual({
+      accountDomain: 'example.com',
+      defaultEmailDomain: 'example.com',
+      emailDomains: ['example.com', 'alias.example.org'],
+      hasSessionKey: false,
+      isConfigured: true,
+      serverOrigin: SYNTHETIC_SERVER_ORIGIN,
+    });
+    expect(toSettingsView(null, true)).toEqual({
       defaultEmailDomain: '',
       emailDomains: [],
-      hasApiKey: false,
+      hasSessionKey: false,
+      isConfigured: false,
       serverOrigin: '',
     });
 
-    const legacyEmptyDefaultHarness = createFakeAdapter({
-      initialStorage: {
-        [SETTINGS_STORAGE_KEY]: {
-          apiKey: SYNTHETIC_API_KEY,
-          defaultEmailDomain: '',
-          serverOrigin: SYNTHETIC_SERVER_ORIGIN,
-        },
-      },
-    });
-    expect(await loadStoredSettings(legacyEmptyDefaultHarness.adapter.storage)).toEqual({
-      ok: true,
-      value: {
-        apiKey: SYNTHETIC_API_KEY,
-        defaultEmailDomain: '',
-        emailDomains: [],
-        serverOrigin: SYNTHETIC_SERVER_ORIGIN,
-      },
-    });
-
-    const legacyHarness = createFakeAdapter({
+    const legacyScrubHarness = createFakeAdapter({
       initialStorage: {
         [SETTINGS_STORAGE_KEY]: {
           apiKey: SYNTHETIC_API_KEY,
@@ -88,12 +78,34 @@ describe('storage parsing and settings lifecycle', () => {
         },
       },
     });
-    expect(await loadStoredSettings(legacyHarness.adapter.storage)).toEqual({
+    expect(await loadStoredSettings(legacyScrubHarness.adapter.storage)).toEqual({
       ok: true,
       value: {
-        apiKey: SYNTHETIC_API_KEY,
         defaultEmailDomain: 'legacy.example.org',
         emailDomains: ['legacy.example.org'],
+        serverOrigin: SYNTHETIC_SERVER_ORIGIN,
+      },
+    });
+    expect(legacyScrubHarness.storageState.get(SETTINGS_STORAGE_KEY)).toEqual({
+      defaultEmailDomain: 'legacy.example.org',
+      emailDomains: ['legacy.example.org'],
+      serverOrigin: SYNTHETIC_SERVER_ORIGIN,
+    });
+
+    const emptyDefaultOmittedDomainsHarness = createFakeAdapter({
+      initialStorage: {
+        [SETTINGS_STORAGE_KEY]: {
+          apiKey: SYNTHETIC_API_KEY,
+          defaultEmailDomain: '',
+          serverOrigin: SYNTHETIC_SERVER_ORIGIN,
+        },
+      },
+    });
+    expect(await loadStoredSettings(emptyDefaultOmittedDomainsHarness.adapter.storage)).toEqual({
+      ok: true,
+      value: {
+        defaultEmailDomain: '',
+        emailDomains: [],
         serverOrigin: SYNTHETIC_SERVER_ORIGIN,
       },
     });
@@ -101,31 +113,26 @@ describe('storage parsing and settings lifecycle', () => {
 
   it.each([
     'string-record',
-    { apiKey: SYNTHETIC_API_KEY, serverOrigin: 'http://mail.example.com' },
-    { apiKey: '   ', serverOrigin: SYNTHETIC_SERVER_ORIGIN },
+    { serverOrigin: 'http://mail.example.com' },
+    { serverOrigin: 123 },
     {
       accountDomain: 123,
-      apiKey: SYNTHETIC_API_KEY,
       serverOrigin: SYNTHETIC_SERVER_ORIGIN,
     },
     {
       accountDomain: 'bad_domain',
-      apiKey: SYNTHETIC_API_KEY,
       serverOrigin: SYNTHETIC_SERVER_ORIGIN,
     },
     {
-      apiKey: SYNTHETIC_API_KEY,
       defaultEmailDomain: 123,
       serverOrigin: SYNTHETIC_SERVER_ORIGIN,
     },
     {
-      apiKey: SYNTHETIC_API_KEY,
       defaultEmailDomain: '',
       emailDomains: 'not-an-array',
       serverOrigin: SYNTHETIC_SERVER_ORIGIN,
     },
     {
-      apiKey: SYNTHETIC_API_KEY,
       defaultEmailDomain: '',
       emailDomains: Array.from(
         { length: MAX_EMAIL_DOMAINS + 1 },
@@ -134,30 +141,25 @@ describe('storage parsing and settings lifecycle', () => {
       serverOrigin: SYNTHETIC_SERVER_ORIGIN,
     },
     {
-      apiKey: SYNTHETIC_API_KEY,
       defaultEmailDomain: '',
       emailDomains: [123],
       serverOrigin: SYNTHETIC_SERVER_ORIGIN,
     },
     {
-      apiKey: SYNTHETIC_API_KEY,
       defaultEmailDomain: '',
       emailDomains: [''],
       serverOrigin: SYNTHETIC_SERVER_ORIGIN,
     },
     {
-      apiKey: SYNTHETIC_API_KEY,
       defaultEmailDomain: 'invalid',
       serverOrigin: SYNTHETIC_SERVER_ORIGIN,
     },
     {
-      apiKey: SYNTHETIC_API_KEY,
       defaultEmailDomain: '',
       emailDomains: ['bad domain'],
       serverOrigin: SYNTHETIC_SERVER_ORIGIN,
     },
     {
-      apiKey: SYNTHETIC_API_KEY,
       defaultEmailDomain: 'missing.example.org',
       emailDomains: ['other.example.org'],
       serverOrigin: SYNTHETIC_SERVER_ORIGIN,
@@ -174,30 +176,31 @@ describe('storage parsing and settings lifecycle', () => {
     });
   });
 
-  it('validates setup input, preserves key when blank, and saves domain list changes', async () => {
+  it('validates setup input, updates accountDomain, and saves domain list changes', async () => {
     const existing = {
       accountDomain: 'example.com',
-      apiKey: SYNTHETIC_API_KEY,
       defaultEmailDomain: 'alias.example.org',
       emailDomains: ['alias.example.org'],
       serverOrigin: SYNTHETIC_SERVER_ORIGIN,
     };
     const validated = validateSaveSettingsInput(
       {
-        newApiKey: '',
+        apiKey: SYNTHETIC_API_KEY,
         serverUrl: 'https://mail.example.org/',
       },
       existing,
     );
     const nextSettings = {
-      apiKey: SYNTHETIC_API_KEY,
       defaultEmailDomain: 'alias.example.org',
       emailDomains: ['alias.example.org'],
       serverOrigin: 'https://mail.example.org',
     };
     expect(validated).toEqual({
       ok: true,
-      value: nextSettings,
+      value: {
+        apiKey: SYNTHETIC_API_KEY,
+        settings: nextSettings,
+      },
     });
 
     const harness = createFakeAdapter({
@@ -211,14 +214,45 @@ describe('storage parsing and settings lifecycle', () => {
     );
     expect(saved).toEqual({
       ok: true,
+      value: nextSettings,
+    });
+    expect(harness.permissionRevocations).toEqual([SYNTHETIC_SERVER_ORIGIN]);
+
+    const updatedAccount = await updateAccountDomain(
+      nextSettings,
+      'alias.example.org',
+      harness.adapter.storage,
+    );
+    expect(updatedAccount).toEqual({
+      ok: true,
       value: {
-        defaultEmailDomain: 'alias.example.org',
-        emailDomains: ['alias.example.org'],
-        hasApiKey: true,
+        accountDomain: 'alias.example.org',
+        defaultEmailDomain: '',
+        emailDomains: [],
         serverOrigin: 'https://mail.example.org',
       },
     });
-    expect(harness.permissionRevocations).toEqual([SYNTHETIC_SERVER_ORIGIN]);
+
+    const sameAccount = await updateAccountDomain(
+      updatedAccount.ok ? updatedAccount.value : nextSettings,
+      'alias.example.org',
+      harness.adapter.storage,
+    );
+    expect(sameAccount).toEqual(updatedAccount);
+
+    const clearedAccount = await updateAccountDomain(
+      updatedAccount.ok ? updatedAccount.value : nextSettings,
+      undefined,
+      harness.adapter.storage,
+    );
+    expect(clearedAccount).toEqual({
+      ok: true,
+      value: {
+        defaultEmailDomain: '',
+        emailDomains: [],
+        serverOrigin: 'https://mail.example.org',
+      },
+    });
 
     const updatedDomains = await saveDomainSettings(
       nextSettings,
@@ -283,7 +317,7 @@ describe('storage parsing and settings lifecycle', () => {
     expect(
       validateSaveSettingsInput(
         {
-          newApiKey: SYNTHETIC_API_KEY,
+          apiKey: SYNTHETIC_API_KEY,
           serverUrl: 'http://mail.example.com',
         },
         null,
@@ -296,7 +330,7 @@ describe('storage parsing and settings lifecycle', () => {
     expect(
       validateSaveSettingsInput(
         {
-          newApiKey: 'bad key',
+          apiKey: 'bad key',
           serverUrl: SYNTHETIC_SERVER_ORIGIN,
         },
         null,
@@ -309,7 +343,7 @@ describe('storage parsing and settings lifecycle', () => {
     expect(
       validateSaveSettingsInput(
         {
-          newApiKey: '   ',
+          apiKey: '   ',
           serverUrl: SYNTHETIC_SERVER_ORIGIN,
         },
         null,
@@ -321,7 +355,6 @@ describe('storage parsing and settings lifecycle', () => {
 
     const harness = createFakeAdapter();
     const settings = {
-      apiKey: SYNTHETIC_API_KEY,
       defaultEmailDomain: '',
       emailDomains: [],
       serverOrigin: 'https://mail.example.org',
@@ -335,12 +368,7 @@ describe('storage parsing and settings lifecycle', () => {
       ),
     ).toEqual({
       ok: true,
-      value: {
-        defaultEmailDomain: '',
-        emailDomains: [],
-        hasApiKey: true,
-        serverOrigin: 'https://mail.example.org',
-      },
+      value: settings,
     });
     expect(harness.permissionRevocations).toEqual([]);
 
@@ -356,20 +384,18 @@ describe('storage parsing and settings lifecycle', () => {
       ),
     ).toEqual({
       ok: true,
-      value: {
-        defaultEmailDomain: '',
-        emailDomains: [],
-        hasApiKey: true,
-        serverOrigin: 'https://mail.example.org',
-      },
+      value: settings,
     });
   });
 
-  it('resets all settings with origin permission revocation', async () => {
+  it('resets local settings, session data, and revokes host permissions', async () => {
     const harness = createFakeAdapter({
+      initialSessionStorage: {
+        [SESSION_AUTH_STORAGE_KEY]: { apiKey: SYNTHETIC_API_KEY },
+        [SESSION_EMAILS_STORAGE_KEY]: { entries: [] },
+      },
       initialStorage: {
         [SETTINGS_STORAGE_KEY]: {
-          apiKey: SYNTHETIC_API_KEY,
           defaultEmailDomain: '',
           emailDomains: ['alias.example.org'],
           serverOrigin: SYNTHETIC_SERVER_ORIGIN,
@@ -379,12 +405,19 @@ describe('storage parsing and settings lifecycle', () => {
     });
 
     expect(
-      await resetAllSettings(harness.adapter.storage, harness.adapter.permissions, null),
+      await resetAllSettings(
+        harness.adapter.storage,
+        harness.adapter.sessionStorage,
+        harness.adapter.permissions,
+        null,
+      ),
     ).toEqual({
       ok: true,
       value: undefined,
     });
     expect(harness.storageState.has(SETTINGS_STORAGE_KEY)).toBe(false);
+    expect(harness.sessionStorageState.has(SESSION_AUTH_STORAGE_KEY)).toBe(false);
+    expect(harness.sessionStorageState.has(SESSION_EMAILS_STORAGE_KEY)).toBe(false);
     expect(harness.permissionRevocations).toEqual([SYNTHETIC_SERVER_ORIGIN]);
 
     vi.spyOn(harness.adapter.permissions, 'removeOrigin').mockRejectedValueOnce(
@@ -393,6 +426,7 @@ describe('storage parsing and settings lifecycle', () => {
     expect(
       await resetAllSettings(
         harness.adapter.storage,
+        harness.adapter.sessionStorage,
         harness.adapter.permissions,
         'https://current.example.org',
       ),
@@ -400,6 +434,38 @@ describe('storage parsing and settings lifecycle', () => {
       ok: true,
       value: undefined,
     });
+
+    const partialLocalFailHarness = createFakeAdapter({
+      initialSessionStorage: {
+        [SESSION_AUTH_STORAGE_KEY]: { apiKey: SYNTHETIC_API_KEY },
+        [SESSION_EMAILS_STORAGE_KEY]: { entries: [] },
+      },
+      initialStorage: {
+        [SETTINGS_STORAGE_KEY]: {
+          defaultEmailDomain: '',
+          emailDomains: [],
+          serverOrigin: SYNTHETIC_SERVER_ORIGIN,
+        },
+      },
+      permissionsGrantedSet: new Set([SYNTHETIC_SERVER_ORIGIN]),
+    });
+    vi.spyOn(partialLocalFailHarness.adapter.storage, 'remove').mockRejectedValueOnce(
+      new Error('Local remove failed'),
+    );
+    expect(
+      await resetAllSettings(
+        partialLocalFailHarness.adapter.storage,
+        partialLocalFailHarness.adapter.sessionStorage,
+        partialLocalFailHarness.adapter.permissions,
+        SYNTHETIC_SERVER_ORIGIN,
+      ),
+    ).toEqual({
+      error: { code: 'storage_failure' },
+      ok: false,
+    });
+    expect(partialLocalFailHarness.sessionStorageState.has(SESSION_AUTH_STORAGE_KEY)).toBe(false);
+    expect(partialLocalFailHarness.sessionStorageState.has(SESSION_EMAILS_STORAGE_KEY)).toBe(false);
+    expect(partialLocalFailHarness.permissionRevocations).toEqual([SYNTHETIC_SERVER_ORIGIN]);
   });
 
   it('omits raw storage exception details when storage operations fail', async () => {
@@ -423,7 +489,6 @@ describe('storage parsing and settings lifecycle', () => {
     expect(
       await persistSettingsAndSyncPermissions(
         {
-          apiKey: SYNTHETIC_API_KEY,
           defaultEmailDomain: '',
           emailDomains: [],
           serverOrigin: SYNTHETIC_SERVER_ORIGIN,
@@ -437,9 +502,22 @@ describe('storage parsing and settings lifecycle', () => {
       ok: false,
     });
     expect(
+      await updateAccountDomain(
+        {
+          defaultEmailDomain: '',
+          emailDomains: [],
+          serverOrigin: SYNTHETIC_SERVER_ORIGIN,
+        },
+        'example.com',
+        failingStorage,
+      ),
+    ).toEqual({
+      error: { code: 'storage_failure' },
+      ok: false,
+    });
+    expect(
       await saveDomainSettings(
         {
-          apiKey: SYNTHETIC_API_KEY,
           defaultEmailDomain: '',
           emailDomains: [],
           serverOrigin: SYNTHETIC_SERVER_ORIGIN,
@@ -452,7 +530,25 @@ describe('storage parsing and settings lifecycle', () => {
       error: { code: 'storage_failure' },
       ok: false,
     });
-    expect(await resetAllSettings(failingStorage, harness.adapter.permissions, null)).toEqual({
+    expect(
+      await resetAllSettings(
+        failingStorage,
+        harness.adapter.sessionStorage,
+        harness.adapter.permissions,
+        null,
+      ),
+    ).toEqual({
+      error: { code: 'storage_failure' },
+      ok: false,
+    });
+    expect(
+      await resetAllSettings(
+        harness.adapter.storage,
+        failingStorage,
+        harness.adapter.permissions,
+        null,
+      ),
+    ).toEqual({
       error: { code: 'storage_failure' },
       ok: false,
     });

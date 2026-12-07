@@ -5,11 +5,14 @@
   "btnAddDomain": {
     "message": "Hinzufügen"
   },
+  "btnClearHistory": {
+    "message": "Leeren"
+  },
   "btnClearPrefixAria": {
     "message": "Zufälliges Präfix vom Server verwenden"
   },
-  "btnCopyAgain": {
-    "message": "Erneut kopieren"
+  "btnCopy": {
+    "message": "Kopieren"
   },
   "btnCreate": {
     "message": "Erstellen & Kopieren"
@@ -17,8 +20,14 @@
   "btnCreateAnother": {
     "message": "Weitere erstellen"
   },
+  "btnCreateNew": {
+    "message": "Masked Email erstellen"
+  },
   "btnCreating": {
     "message": "Wird erstellt..."
+  },
+  "btnEndSession": {
+    "message": "Sitzung beenden"
   },
   "btnOpenSettings": {
     "message": "Einstellungen öffnen"
@@ -44,6 +53,12 @@
   "btnTesting": {
     "message": "Wird getestet..."
   },
+  "btnUnlock": {
+    "message": "Prüfen & Sitzung entsperren"
+  },
+  "btnUnlocking": {
+    "message": "Wird geprüft & entsperrt..."
+  },
   "copyFailed": {
     "message": "Kopieren fehlgeschlagen — Schaltfläche unten nutzen"
   },
@@ -65,7 +80,7 @@
     "message": "Der API-Schlüssel muss 1–512 druckbare ASCII-Zeichen ohne Leerzeichen enthalten."
   },
   "errApiKeyMissing": {
-    "message": "Geben Sie einen API-Schlüssel ein oder speichern Sie einen vorhandenen Schlüssel."
+    "message": "Geben Sie einen Stalwart-API-Schlüssel ein."
   },
   "errDescriptionInvalid": {
     "message": "Die Beschreibung darf höchstens 256 Zeichen ohne Steuerzeichen enthalten."
@@ -193,10 +208,10 @@
     "message": "Popup von Stalwart Masked Email öffnen"
   },
   "optionsApiKeyHint": {
-    "message": "Nur-Schreiben-Feld. Wählen Sie in Stalwart „Replace permissions“ mit nur: „Sign in to the server“ + „Masked emails Management: Create masked emails“."
+    "message": "Wird nur im Sitzungsspeicher gehalten (nie auf der Festplatte). Wählen Sie in Stalwart „Replace permissions“ mit nur: „Sign in to the server“ + „Masked emails Management: Create masked emails“."
   },
   "optionsApiKeyPlaceholder": {
-    "message": "API_...-Schlüssel zum Setzen einfügen"
+    "message": "API_...-Schlüssel für diese Sitzung einfügen"
   },
   "optionsDomainsHint": {
     "message": "Fügen Sie weitere für Ihr Stalwart-Konto freigegebene Domains hinzu, um sie im Popup auszuwählen."
@@ -209,6 +224,9 @@
   },
   "optionsTitle": {
     "message": "Stalwart Masked Email – Einstellungen"
+  },
+  "optionsUnlockHint": {
+    "message": "Geben Sie Ihren API-Schlüssel ein, um diese Browser-Sitzung zu entsperren. Er bleibt im Arbeitsspeicher, bis Firefox geschlossen oder die Sitzung beendet wird."
   },
   "placeholderDescription": {
     "message": "z. B. Shop Example"
@@ -239,8 +257,14 @@
   "resultTitle": {
     "message": "Masked Email erstellt"
   },
-  "statusConfigured": {
-    "message": "Konfiguriert"
+  "sessionAllTitle": {
+    "message": "Masked Emails der Sitzung"
+  },
+  "sessionEmptyNotice": {
+    "message": "In dieser Sitzung wurden noch keine Masked Emails erstellt."
+  },
+  "sessionSiteTitle": {
+    "message": "Masked Emails für diese Website"
   },
   "statusConnectionOk": {
     "message": "Verbindung bestätigt. Stalwart-JMAP-Funktion ist aktiv."
@@ -256,6 +280,18 @@
   },
   "statusSaved": {
     "message": "Verbindung bestätigt und Einstellungen gespeichert."
+  },
+  "statusSessionActive": {
+    "message": "Aktiv (Sitzung)"
+  },
+  "statusSessionEnded": {
+    "message": "Sitzung beendet. API-Schlüssel und Alias-Verlauf wurden aus dem Speicher entfernt."
+  },
+  "statusSessionLocked": {
+    "message": "Sitzung gesperrt"
+  },
+  "statusSessionUnlocked": {
+    "message": "Sitzung entsperrt. Der API-Schlüssel wird für diese Browser-Sitzung im Speicher gehalten."
   },
   "unconfiguredText": {
     "message": "Konfigurieren Sie Ihre Stalwart-Server-URL und Ihren API-Schlüssel, bevor Sie Masken-Adressen erstellen."

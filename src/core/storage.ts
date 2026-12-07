@@ -1,3 +1,4 @@
+import { clearSessionData } from './session.ts';
 import type {
   PermissionsPort,
   Result,
@@ -7,6 +8,7 @@ import type {
   StorageErrorCode,
   StoragePort,
   StoredSettings,
+  ValidatedSaveSettings,
   ValidationError,
 } from './types.ts';
 import {
@@ -19,6 +21,18 @@ import {
 
 export const SETTINGS_STORAGE_KEY: string = 'stalwartSettings';
 export const MAX_EMAIL_DOMAINS: number = 50;
+
+const ALLOWED_SETTINGS_KEYS: ReadonlySet<string> = new Set([
+  'accountDomain',
+  'defaultEmailDomain',
+  'emailDomains',
+  'serverOrigin',
+]);
+
+interface ParsedStoredSettings {
+  readonly needsRewrite: boolean;
+  readonly settings: StoredSettings | null;
+}
 
 function storageErr(code: StorageErrorCode): Result<never, StorageError> {
   return err({ code });
@@ -33,6 +47,10 @@ function getOwnProperty(obj: Record<string, unknown>, key: string): unknown {
     return undefined;
   }
   return obj[key];
+}
+
+function isUnexpectedSettingsKey(key: string): boolean {
+  return !ALLOWED_SETTINGS_KEYS.has(key);
 }
 
 function parseOptionalAccountDomain(
@@ -99,30 +117,23 @@ function parseOptionalEmailDomains(
   return ok(normalized);
 }
 
-function parseStoredSettingsRecord(raw: unknown): Result<StoredSettings | null, StorageError> {
+function parseStoredSettingsRecord(raw: unknown): Result<ParsedStoredSettings, StorageError> {
   if (raw === undefined || raw === null) {
-    return ok(null);
+    return ok({ needsRewrite: false, settings: null });
   }
   if (!isPlainRecord(raw)) {
     return storageErr('corrupted');
   }
   const rawOrigin: unknown = getOwnProperty(raw, 'serverOrigin');
-  const rawKey: unknown = getOwnProperty(raw, 'apiKey');
   const rawDomain: unknown = getOwnProperty(raw, 'defaultEmailDomain') ?? '';
-
-  if (
-    typeof rawOrigin !== 'string' ||
-    typeof rawKey !== 'string' ||
-    typeof rawDomain !== 'string'
-  ) {
+  if (typeof rawOrigin !== 'string' || typeof rawDomain !== 'string') {
     return storageErr('corrupted');
   }
   const originCheck: Result<string, ValidationError> = normalizeServerOrigin(rawOrigin);
-  const keyCheck: Result<string, ValidationError> = validateApiKey(rawKey);
   const domainCheck: Result<string | undefined, ValidationError> = validateEmailDomain(rawDomain);
   const accountDomainCheck: Result<string | undefined, StorageError> =
     parseOptionalAccountDomain(raw);
-  if (!originCheck.ok || !keyCheck.ok || !domainCheck.ok || !accountDomainCheck.ok) {
+  if (!originCheck.ok || !domainCheck.ok || !accountDomainCheck.ok) {
     return storageErr('corrupted');
   }
   const defaultDomain: string = domainCheck.value ?? '';
@@ -133,13 +144,27 @@ function parseStoredSettingsRecord(raw: unknown): Result<StoredSettings | null, 
   if (!domainsCheck.ok) {
     return domainsCheck;
   }
+  const needsRewrite: boolean = Object.keys(raw).some(isUnexpectedSettingsKey);
   return ok({
-    ...(accountDomainCheck.value !== undefined ? { accountDomain: accountDomainCheck.value } : {}),
-    apiKey: keyCheck.value,
-    defaultEmailDomain: defaultDomain,
-    emailDomains: domainsCheck.value,
-    serverOrigin: originCheck.value,
+    needsRewrite,
+    settings: {
+      ...(accountDomainCheck.value !== undefined
+        ? { accountDomain: accountDomainCheck.value }
+        : {}),
+      defaultEmailDomain: defaultDomain,
+      emailDomains: domainsCheck.value,
+      serverOrigin: originCheck.value,
+    },
   });
+}
+
+function serializeSettingsRecord(settings: StoredSettings): Record<string, unknown> {
+  return {
+    ...(settings.accountDomain !== undefined ? { accountDomain: settings.accountDomain } : {}),
+    defaultEmailDomain: settings.defaultEmailDomain,
+    emailDomains: [...settings.emailDomains],
+    serverOrigin: settings.serverOrigin,
+  };
 }
 
 export async function loadStoredSettings(
@@ -147,18 +172,31 @@ export async function loadStoredSettings(
 ): Promise<Result<StoredSettings | null, StorageError>> {
   try {
     const raw: unknown = await storage.get(SETTINGS_STORAGE_KEY);
-    return parseStoredSettingsRecord(raw);
+    const parsed: Result<ParsedStoredSettings, StorageError> = parseStoredSettingsRecord(raw);
+    if (!parsed.ok) {
+      return parsed;
+    }
+    if (parsed.value.settings !== null && parsed.value.needsRewrite) {
+      await storage.set({
+        [SETTINGS_STORAGE_KEY]: serializeSettingsRecord(parsed.value.settings),
+      });
+    }
+    return ok(parsed.value.settings);
   } catch {
     return storageErr('storage_failure');
   }
 }
 
-export function toSettingsView(settings: StoredSettings | null): SettingsView {
+export function toSettingsView(
+  settings: StoredSettings | null,
+  hasSessionKey: boolean,
+): SettingsView {
   if (settings === null) {
     return {
       defaultEmailDomain: '',
       emailDomains: [],
-      hasApiKey: false,
+      hasSessionKey: false,
+      isConfigured: false,
       serverOrigin: '',
     };
   }
@@ -166,7 +204,8 @@ export function toSettingsView(settings: StoredSettings | null): SettingsView {
     ...(settings.accountDomain !== undefined ? { accountDomain: settings.accountDomain } : {}),
     defaultEmailDomain: settings.defaultEmailDomain,
     emailDomains: settings.emailDomains,
-    hasApiKey: true,
+    hasSessionKey,
+    isConfigured: true,
     serverOrigin: settings.serverOrigin,
   };
 }
@@ -174,53 +213,33 @@ export function toSettingsView(settings: StoredSettings | null): SettingsView {
 export function validateSaveSettingsInput(
   input: SaveSettingsInput,
   existingSettings: StoredSettings | null,
-): Result<StoredSettings, ValidationError> {
+): Result<ValidatedSaveSettings, ValidationError> {
   const originCheck: Result<string, ValidationError> = normalizeServerOrigin(input.serverUrl);
   if (!originCheck.ok) {
     return originCheck;
   }
-  const trimmedNewKey: string = input.newApiKey.trim();
-  let resolvedKey: string;
-  if (trimmedNewKey.length > 0) {
-    const keyCheck: Result<string, ValidationError> = validateApiKey(trimmedNewKey);
-    if (!keyCheck.ok) {
-      return keyCheck;
-    }
-    resolvedKey = keyCheck.value;
-  } else if (existingSettings !== null) {
-    resolvedKey = existingSettings.apiKey;
-  } else {
-    return err({ code: 'api_key_missing' });
+  const keyCheck: Result<string, ValidationError> = validateApiKey(input.apiKey);
+  if (!keyCheck.ok) {
+    return keyCheck;
   }
   const preservedDefault: string = existingSettings?.defaultEmailDomain ?? '';
   const preservedDomains: readonly string[] = existingSettings?.emailDomains ?? [];
   return ok({
-    apiKey: resolvedKey,
-    defaultEmailDomain: preservedDefault,
-    emailDomains: preservedDomains,
-    serverOrigin: originCheck.value,
+    apiKey: keyCheck.value,
+    settings: {
+      defaultEmailDomain: preservedDefault,
+      emailDomains: preservedDomains,
+      serverOrigin: originCheck.value,
+    },
   });
 }
 
-function serializeSettingsRecord(settings: StoredSettings): Record<string, unknown> {
-  return {
-    ...(settings.accountDomain !== undefined ? { accountDomain: settings.accountDomain } : {}),
-    apiKey: settings.apiKey,
-    defaultEmailDomain: settings.defaultEmailDomain,
-    emailDomains: [...settings.emailDomains],
-    serverOrigin: settings.serverOrigin,
-  };
-}
-
-/**
- * Persists validated settings after host permission is granted and revokes any superseded origin.
- */
 export async function persistSettingsAndSyncPermissions(
   nextSettings: StoredSettings,
   previousOrigin: string | null,
   storage: StoragePort,
   permissions: PermissionsPort,
-): Promise<Result<SettingsView, StorageError>> {
+): Promise<Result<StoredSettings, StorageError>> {
   try {
     await storage.set({
       [SETTINGS_STORAGE_KEY]: serializeSettingsRecord(nextSettings),
@@ -232,10 +251,42 @@ export async function persistSettingsAndSyncPermissions(
     try {
       await permissions.removeOrigin(previousOrigin);
     } catch {
-      return ok(toSettingsView(nextSettings));
+      return ok(nextSettings);
     }
   }
-  return ok(toSettingsView(nextSettings));
+  return ok(nextSettings);
+}
+
+export async function updateAccountDomain(
+  currentSettings: StoredSettings,
+  nextAccountDomain: string | undefined,
+  storage: StoragePort,
+): Promise<Result<StoredSettings, StorageError>> {
+  if (currentSettings.accountDomain === nextAccountDomain) {
+    return ok(currentSettings);
+  }
+  const nextDomains: readonly string[] =
+    nextAccountDomain === undefined
+      ? currentSettings.emailDomains
+      : currentSettings.emailDomains.filter((domain: string) => domain !== nextAccountDomain);
+  const nextDefault: string =
+    nextAccountDomain !== undefined && currentSettings.defaultEmailDomain === nextAccountDomain
+      ? ''
+      : currentSettings.defaultEmailDomain;
+  const updatedSettings: StoredSettings = {
+    ...(nextAccountDomain !== undefined ? { accountDomain: nextAccountDomain } : {}),
+    defaultEmailDomain: nextDefault,
+    emailDomains: nextDomains,
+    serverOrigin: currentSettings.serverOrigin,
+  };
+  try {
+    await storage.set({
+      [SETTINGS_STORAGE_KEY]: serializeSettingsRecord(updatedSettings),
+    });
+    return ok(updatedSettings);
+  } catch {
+    return storageErr('storage_failure');
+  }
 }
 
 export async function saveDomainSettings(
@@ -280,16 +331,22 @@ export async function saveDomainSettings(
 
 export async function resetAllSettings(
   storage: StoragePort,
+  sessionStorage: StoragePort,
   permissions: PermissionsPort,
   currentOrigin: string | null,
 ): Promise<Result<void, StorageError>> {
   const loadResult: Result<StoredSettings | null, StorageError> = await loadStoredSettings(storage);
   const storedOrigin: string | null =
     loadResult.ok && loadResult.value !== null ? loadResult.value.serverOrigin : null;
+  let storageFailed: boolean = false;
   try {
     await storage.remove(SETTINGS_STORAGE_KEY);
   } catch {
-    return storageErr('storage_failure');
+    storageFailed = true;
+  }
+  const sessionClearResult: Result<void, StorageError> = await clearSessionData(sessionStorage);
+  if (!sessionClearResult.ok) {
+    storageFailed = true;
   }
   const originsToRevoke: Set<string> = new Set<string>();
   if (storedOrigin !== null) {
@@ -303,5 +360,5 @@ export async function resetAllSettings(
       await permissions.removeOrigin(origin);
     } catch {}
   }
-  return ok(undefined);
+  return storageFailed ? storageErr('storage_failure') : ok(undefined);
 }

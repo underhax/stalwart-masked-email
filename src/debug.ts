@@ -11,9 +11,6 @@ export function redactSecrets(input: string, explicitSecret?: string): string {
   return sanitized;
 }
 
-/**
- * Emits sanitized operational warnings exclusively through this module so secrets never reach logs.
- */
 export function logSanitizedWarning(
   context: string,
   detail: string,

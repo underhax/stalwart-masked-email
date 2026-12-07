@@ -22,6 +22,9 @@
   --surface: #ffffff;
   --surface-subtle: #f1f5f9;
   --text: #0f172a;
+  --warning-bg: #fffbeb;
+  --warning-border: #fde68a;
+  --warning-text: #b45309;
   color-scheme: light dark;
 }
 
@@ -48,6 +51,9 @@
     --surface: #1e293b;
     --surface-subtle: #0f172a;
     --text: #f8fafc;
+    --warning-bg: #451a03;
+    --warning-border: #92400e;
+    --warning-text: #fde68a;
   }
 }
 
@@ -287,27 +293,15 @@ body {
   letter-spacing: 0.04em;
 }
 
-.preview-value,
-.generated-email {
+.preview-value {
   font-family: SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 12px;
   word-break: break-all;
 }
 
-.generated-email {
-  display: block;
-  padding: 10px;
-  font-size: 13px;
-  font-weight: 600;
-  background-color: var(--surface-subtle);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-}
-
-@supports (user-select: all) {
-  .generated-email {
-    user-select: all;
-  }
+.unlock-section {
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
 }
 
 .result-title {
@@ -316,15 +310,73 @@ body {
   font-weight: 700;
 }
 
-.result-expiration {
-  margin: 8px 0 0;
+.session-panel-header {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.session-panel-header .result-title {
+  margin: 0;
+}
+
+.session-email-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 220px;
+  padding: 0;
+  margin: 0 0 10px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.session-email-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  background-color: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.session-email-item-recent {
+  border-color: var(--accent);
+}
+
+.session-email-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.session-email-address {
+  min-width: 0;
   font-family: SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  word-break: break-all;
+}
+
+@supports (user-select: all) {
+  .session-email-address {
+    user-select: all;
+  }
+}
+
+.session-email-meta {
+  margin: 0;
   font-size: 11px;
   color: var(--muted);
+  overflow-wrap: anywhere;
 }
 
 .copy-status {
-  margin: 8px 0 10px;
+  margin: 0 0 8px;
   font-size: 12px;
   font-weight: 600;
   color: var(--success-text);
@@ -359,6 +411,12 @@ body {
 .btn:disabled {
   cursor: not-allowed;
   opacity: 0.55;
+}
+
+.btn-compact {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  font-size: 11px;
 }
 
 .btn-full {
@@ -521,6 +579,12 @@ body {
   border-color: var(--success-border);
 }
 
+.status-badge-locked {
+  color: var(--warning-text);
+  background-color: var(--warning-bg);
+  border-color: var(--warning-border);
+}
+
 .status-banner {
   padding: 9px 11px;
   margin-top: 12px;
@@ -553,10 +617,14 @@ body {
 }
 
 [hidden],
+.btn[hidden],
 .card[hidden],
+.copy-status[hidden],
 .field[hidden],
 .section-stack[hidden],
+.session-email-list[hidden],
 .stack-form[hidden],
-.status-banner[hidden] {
+.status-banner[hidden],
+.unlock-section[hidden] {
   display: none;
 }

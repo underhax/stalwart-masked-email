@@ -1,12 +1,15 @@
 import { type BrowserAdapter, createFirefoxAdapter } from '../adapter/firefox.ts';
 import { discoverSession } from '../core/jmap.ts';
+import { clearSessionData, loadSessionApiKey, saveSessionApiKey } from '../core/session.ts';
 import {
   loadStoredSettings,
   MAX_EMAIL_DOMAINS,
   persistSettingsAndSyncPermissions,
   resetAllSettings,
+  SETTINGS_STORAGE_KEY,
   saveDomainSettings,
   toSettingsView,
+  updateAccountDomain,
   validateSaveSettingsInput,
 } from '../core/storage.ts';
 import type {
@@ -16,209 +19,25 @@ import type {
   SettingsView,
   StorageError,
   StoredSettings,
+  ValidatedSaveSettings,
   ValidationError,
 } from '../core/types.ts';
-import { validateEmailDomain } from '../core/validation.ts';
+import { validateApiKey, validateEmailDomain } from '../core/validation.ts';
 import {
   applyI18n,
   formatJmapError,
   formatStorageError,
   formatValidationError,
   localizeMessage,
-  queryRequired,
   setBannerState,
 } from './dom.ts';
-
-type ActiveAction = 'idle' | 'saving' | 'testing';
-
-interface OptionsElements {
-  readonly addDomainButton: HTMLButtonElement;
-  readonly addDomainForm: HTMLFormElement;
-  readonly apiKeyInput: HTMLInputElement;
-  readonly configuredSection: HTMLElement;
-  readonly configuredServer: HTMLElement;
-  readonly domainList: HTMLElement;
-  readonly newDomainInput: HTMLInputElement;
-  readonly optionsForm: HTMLFormElement;
-  readonly resetButton: HTMLButtonElement;
-  readonly saveButton: HTMLButtonElement;
-  readonly serverUrlInput: HTMLInputElement;
-  readonly setupSection: HTMLElement;
-  readonly statusBanner: HTMLElement;
-  readonly testButton: HTMLButtonElement;
-}
-
-function collectOptionsElements(doc: Document): OptionsElements {
-  return {
-    addDomainButton: queryRequired<HTMLButtonElement>(doc, '#add-domain-button'),
-    addDomainForm: queryRequired<HTMLFormElement>(doc, '#add-domain-form'),
-    apiKeyInput: queryRequired<HTMLInputElement>(doc, '#api-key'),
-    configuredSection: queryRequired<HTMLElement>(doc, '#configured-section'),
-    configuredServer: queryRequired<HTMLElement>(doc, '#configured-server'),
-    domainList: queryRequired<HTMLElement>(doc, '#domain-list'),
-    newDomainInput: queryRequired<HTMLInputElement>(doc, '#new-domain-input'),
-    optionsForm: queryRequired<HTMLFormElement>(doc, '#options-form'),
-    resetButton: queryRequired<HTMLButtonElement>(doc, '#reset-button'),
-    saveButton: queryRequired<HTMLButtonElement>(doc, '#save-button'),
-    serverUrlInput: queryRequired<HTMLInputElement>(doc, '#server-url'),
-    setupSection: queryRequired<HTMLElement>(doc, '#setup-section'),
-    statusBanner: queryRequired<HTMLElement>(doc, '#options-status'),
-    testButton: queryRequired<HTMLButtonElement>(doc, '#test-button'),
-  };
-}
-
-function applyControlStates(
-  elements: OptionsElements,
-  currentSettings: StoredSettings | null,
-  activeAction: ActiveAction,
-  adapter: BrowserAdapter,
-): void {
-  const busy: boolean = activeAction !== 'idle';
-  const serverTrimmed: string = elements.serverUrlInput.value.trim();
-  const keyTrimmed: string = elements.apiKeyInput.value.trim();
-  elements.saveButton.disabled =
-    busy || currentSettings !== null || serverTrimmed.length === 0 || keyTrimmed.length === 0;
-  elements.testButton.disabled = busy || currentSettings === null;
-  elements.resetButton.disabled = busy || currentSettings === null;
-  elements.addDomainButton.disabled = busy || currentSettings === null;
-  elements.saveButton.textContent =
-    activeAction === 'saving'
-      ? localizeMessage(adapter.translate, 'btnSaving', 'Verifying & Saving...')
-      : localizeMessage(adapter.translate, 'btnSave', 'Verify & Save');
-  elements.testButton.textContent =
-    activeAction === 'testing'
-      ? localizeMessage(adapter.translate, 'btnTesting', 'Testing...')
-      : localizeMessage(adapter.translate, 'btnTestConnection', 'Test Connection');
-}
-
-function buildAccountDefaultLabel(
-  accountDomain: string | undefined,
-  adapter: BrowserAdapter,
-): string {
-  if (accountDomain !== undefined) {
-    return localizeMessage(
-      adapter.translate,
-      'domainAccountDefaultWithHost',
-      `Account default (${accountDomain})`,
-      accountDomain,
-    );
-  }
-  return localizeMessage(adapter.translate, 'domainAccountDefault', 'Account default');
-}
-
-function createDomainRadioRow(
-  doc: Document,
-  domainValue: string,
-  labelText: string,
-  checked: boolean,
-  onSelect: (domainValue: string) => void,
-  removeAction?: {
-    readonly ariaLabel: string;
-    readonly onRemove: (domainValue: string) => void;
-  },
-): HTMLElement {
-  const row: HTMLDivElement = doc.createElement('div');
-  row.className = 'domain-row';
-
-  const label: HTMLLabelElement = doc.createElement('label');
-  label.className = 'domain-radio-label';
-
-  const radio: HTMLInputElement = doc.createElement('input');
-  radio.type = 'radio';
-  radio.name = 'default-email-domain';
-  radio.value = domainValue;
-  radio.checked = checked;
-  function onRadioChange(): void {
-    onSelect(domainValue);
-  }
-  radio.addEventListener('change', onRadioChange);
-
-  const nameSpan: HTMLSpanElement = doc.createElement('span');
-  nameSpan.className = 'domain-name';
-  nameSpan.textContent = labelText;
-
-  label.appendChild(radio);
-  label.appendChild(nameSpan);
-  row.appendChild(label);
-
-  if (removeAction !== undefined) {
-    const onRemoveCallback: (value: string) => void = removeAction.onRemove;
-    const removeButton: HTMLButtonElement = doc.createElement('button');
-    removeButton.type = 'button';
-    removeButton.className = 'btn btn-icon domain-remove-btn';
-    removeButton.textContent = '×';
-    removeButton.setAttribute('aria-label', removeAction.ariaLabel);
-    function onRemoveClick(): void {
-      onRemoveCallback(domainValue);
-    }
-    removeButton.addEventListener('click', onRemoveClick);
-    row.appendChild(removeButton);
-  }
-
-  return row;
-}
-
-function renderDomainList(
-  doc: Document,
-  elements: OptionsElements,
-  view: SettingsView,
-  adapter: BrowserAdapter,
-  onSelectDefault: (domainValue: string) => void,
-  onRemoveDomain: (domainValue: string) => void,
-): void {
-  const nodes: HTMLElement[] = [
-    createDomainRadioRow(
-      doc,
-      '',
-      buildAccountDefaultLabel(view.accountDomain, adapter),
-      view.defaultEmailDomain === '',
-      onSelectDefault,
-    ),
-  ];
-  const removeAriaLabel: string = localizeMessage(
-    adapter.translate,
-    'btnRemoveDomainAria',
-    'Remove domain',
-  );
-  for (const domain of view.emailDomains) {
-    nodes.push(
-      createDomainRadioRow(
-        doc,
-        domain,
-        domain,
-        view.defaultEmailDomain === domain,
-        onSelectDefault,
-        {
-          ariaLabel: removeAriaLabel,
-          onRemove: onRemoveDomain,
-        },
-      ),
-    );
-  }
-  elements.domainList.replaceChildren(...nodes);
-}
-
-function renderOptionsSectionVisibility(
-  doc: Document,
-  elements: OptionsElements,
-  view: SettingsView,
-  adapter: BrowserAdapter,
-  onSelectDefault: (domainValue: string) => void,
-  onRemoveDomain: (domainValue: string) => void,
-): void {
-  elements.apiKeyInput.value = '';
-  if (!view.hasApiKey) {
-    elements.setupSection.hidden = false;
-    elements.configuredSection.hidden = true;
-    elements.configuredServer.textContent = '';
-    elements.domainList.replaceChildren();
-    return;
-  }
-  elements.setupSection.hidden = true;
-  elements.configuredSection.hidden = false;
-  elements.configuredServer.textContent = view.serverOrigin;
-  renderDomainList(doc, elements, view, adapter, onSelectDefault, onRemoveDomain);
-}
+import {
+  applyControlStates,
+  collectOptionsElements,
+  type OptionsActiveAction,
+  type OptionsElements,
+  renderOptionsSectionVisibility,
+} from './options-view.ts';
 
 async function revokeUnverifiedOriginIfNeeded(
   candidateOrigin: string,
@@ -233,6 +52,52 @@ async function revokeUnverifiedOriginIfNeeded(
   } catch {}
 }
 
+async function ensureHostPermission(
+  serverOrigin: string,
+  adapter: BrowserAdapter,
+): Promise<boolean> {
+  const alreadyGranted: boolean = await adapter.permissions.containsOrigin(serverOrigin);
+  if (alreadyGranted) {
+    return true;
+  }
+  return adapter.permissions.requestOrigin(serverOrigin);
+}
+
+async function rollbackUnverifiedSetup(
+  previousOrigin: string | null,
+  serverOrigin: string,
+  currentSettings: StoredSettings | null,
+  adapter: BrowserAdapter,
+): Promise<void> {
+  if (previousOrigin !== null) {
+    return;
+  }
+  try {
+    await adapter.storage.remove(SETTINGS_STORAGE_KEY);
+  } catch {}
+  await revokeUnverifiedOriginIfNeeded(serverOrigin, currentSettings, adapter);
+}
+
+function buildSettingsWithAccountDomain(
+  baseSettings: StoredSettings,
+  accountDomain: string | undefined,
+): StoredSettings {
+  if (accountDomain === undefined) {
+    return baseSettings;
+  }
+  const filteredDomains: readonly string[] = baseSettings.emailDomains.filter(
+    (domain: string) => domain !== accountDomain,
+  );
+  const resolvedDefault: string =
+    baseSettings.defaultEmailDomain === accountDomain ? '' : baseSettings.defaultEmailDomain;
+  return {
+    accountDomain,
+    defaultEmailDomain: resolvedDefault,
+    emailDomains: filteredDomains,
+    serverOrigin: baseSettings.serverOrigin,
+  };
+}
+
 export async function bootstrapOptions(
   doc: Document = document,
   adapterFactory: () => BrowserAdapter = createFirefoxAdapter,
@@ -241,18 +106,28 @@ export async function bootstrapOptions(
   applyI18n(doc, adapter.translate);
   const elements: OptionsElements = collectOptionsElements(doc);
   let currentSettings: StoredSettings | null = null;
-  let activeAction: ActiveAction = 'idle';
+  let sessionApiKey: string | null = null;
+  let activeAction: OptionsActiveAction = 'idle';
+
+  function currentView(): SettingsView {
+    return toSettingsView(currentSettings, sessionApiKey !== null);
+  }
 
   function refreshView(): void {
+    const view: SettingsView = currentView();
     renderOptionsSectionVisibility(
       doc,
       elements,
-      toSettingsView(currentSettings),
-      adapter,
+      view,
+      adapter.translate,
       onSelectDefaultDomain,
       onRemoveDomainClick,
     );
-    applyControlStates(elements, currentSettings, activeAction, adapter);
+    applyControlStates(elements, view, activeAction, adapter.translate);
+  }
+
+  function syncControls(): void {
+    applyControlStates(elements, currentView(), activeAction, adapter.translate);
   }
 
   async function applyDomainUpdate(
@@ -263,7 +138,7 @@ export async function bootstrapOptions(
       return false;
     }
     activeAction = 'saving';
-    applyControlStates(elements, currentSettings, activeAction, adapter);
+    syncControls();
     try {
       const updated: Result<StoredSettings, StorageError> = await saveDomainSettings(
         currentSettings,
@@ -362,10 +237,9 @@ export async function bootstrapOptions(
     }
   }
 
-  async function verifyAndSave(validatedSettings: StoredSettings): Promise<void> {
-    const granted: boolean = await adapter.permissions.requestOrigin(
-      validatedSettings.serverOrigin,
-    );
+  async function verifyAndSave(validated: ValidatedSaveSettings): Promise<void> {
+    const serverOrigin: string = validated.settings.serverOrigin;
+    const granted: boolean = await adapter.permissions.requestOrigin(serverOrigin);
     if (!granted) {
       setBannerState(
         elements.statusBanner,
@@ -380,16 +254,12 @@ export async function bootstrapOptions(
     }
 
     const sessionResult: Result<JmapSession, JmapError> = await discoverSession(
-      validatedSettings.serverOrigin,
-      validatedSettings.apiKey,
+      serverOrigin,
+      validated.apiKey,
       adapter.fetchHttp,
     );
     if (!sessionResult.ok) {
-      await revokeUnverifiedOriginIfNeeded(
-        validatedSettings.serverOrigin,
-        currentSettings,
-        adapter,
-      );
+      await revokeUnverifiedOriginIfNeeded(serverOrigin, currentSettings, adapter);
       setBannerState(
         elements.statusBanner,
         'error',
@@ -398,15 +268,12 @@ export async function bootstrapOptions(
       return;
     }
 
-    const settingsToPersist: StoredSettings = {
-      ...(sessionResult.value.accountDomain !== undefined
-        ? { accountDomain: sessionResult.value.accountDomain }
-        : {}),
-      ...validatedSettings,
-    };
-
+    const settingsToPersist: StoredSettings = buildSettingsWithAccountDomain(
+      validated.settings,
+      sessionResult.value.accountDomain,
+    );
     const previousOrigin: string | null = currentSettings?.serverOrigin ?? null;
-    const persistResult: Result<SettingsView, StorageError> =
+    const persistResult: Result<StoredSettings, StorageError> =
       await persistSettingsAndSyncPermissions(
         settingsToPersist,
         previousOrigin,
@@ -414,11 +281,7 @@ export async function bootstrapOptions(
         adapter.permissions,
       );
     if (!persistResult.ok) {
-      await revokeUnverifiedOriginIfNeeded(
-        validatedSettings.serverOrigin,
-        currentSettings,
-        adapter,
-      );
+      await revokeUnverifiedOriginIfNeeded(serverOrigin, currentSettings, adapter);
       setBannerState(
         elements.statusBanner,
         'error',
@@ -427,7 +290,22 @@ export async function bootstrapOptions(
       return;
     }
 
-    currentSettings = settingsToPersist;
+    const sessionSaveResult: Result<void, StorageError> = await saveSessionApiKey(
+      validated.apiKey,
+      adapter.sessionStorage,
+    );
+    if (!sessionSaveResult.ok) {
+      await rollbackUnverifiedSetup(previousOrigin, serverOrigin, currentSettings, adapter);
+      setBannerState(
+        elements.statusBanner,
+        'error',
+        formatStorageError(sessionSaveResult.error, adapter.translate),
+      );
+      return;
+    }
+
+    currentSettings = persistResult.value;
+    sessionApiKey = validated.apiKey;
     refreshView();
     setBannerState(
       elements.statusBanner,
@@ -440,9 +318,9 @@ export async function bootstrapOptions(
     if (activeAction !== 'idle') {
       return;
     }
-    const validated: Result<StoredSettings, ValidationError> = validateSaveSettingsInput(
+    const validated: Result<ValidatedSaveSettings, ValidationError> = validateSaveSettingsInput(
       {
-        newApiKey: elements.apiKeyInput.value,
+        apiKey: elements.apiKeyInput.value,
         serverUrl: elements.serverUrlInput.value,
       },
       currentSettings,
@@ -457,23 +335,150 @@ export async function bootstrapOptions(
     }
 
     activeAction = 'saving';
-    applyControlStates(elements, currentSettings, activeAction, adapter);
+    syncControls();
     setBannerState(elements.statusBanner, 'none', '');
 
     try {
       await verifyAndSave(validated.value);
     } finally {
       activeAction = 'idle';
-      applyControlStates(elements, currentSettings, activeAction, adapter);
+      syncControls();
+    }
+  }
+
+  async function verifyAndUnlock(settings: StoredSettings, candidateKey: string): Promise<void> {
+    const granted: boolean = await ensureHostPermission(settings.serverOrigin, adapter);
+    if (!granted) {
+      setBannerState(
+        elements.statusBanner,
+        'error',
+        localizeMessage(
+          adapter.translate,
+          'errPermissionDenied',
+          'Host permission was denied. Settings were not saved.',
+        ),
+      );
+      return;
+    }
+    const sessionResult: Result<JmapSession, JmapError> = await discoverSession(
+      settings.serverOrigin,
+      candidateKey,
+      adapter.fetchHttp,
+    );
+    if (!sessionResult.ok) {
+      setBannerState(
+        elements.statusBanner,
+        'error',
+        formatJmapError(sessionResult.error, adapter.translate),
+      );
+      return;
+    }
+    const accountUpdate: Result<StoredSettings, StorageError> = await updateAccountDomain(
+      settings,
+      sessionResult.value.accountDomain,
+      adapter.storage,
+    );
+    if (!accountUpdate.ok) {
+      setBannerState(
+        elements.statusBanner,
+        'error',
+        formatStorageError(accountUpdate.error, adapter.translate),
+      );
+      return;
+    }
+    currentSettings = accountUpdate.value;
+    const saveResult: Result<void, StorageError> = await saveSessionApiKey(
+      candidateKey,
+      adapter.sessionStorage,
+    );
+    if (!saveResult.ok) {
+      refreshView();
+      setBannerState(
+        elements.statusBanner,
+        'error',
+        formatStorageError(saveResult.error, adapter.translate),
+      );
+      return;
+    }
+    sessionApiKey = candidateKey;
+    refreshView();
+    setBannerState(
+      elements.statusBanner,
+      'success',
+      localizeMessage(
+        adapter.translate,
+        'statusSessionUnlocked',
+        'Session unlocked. API key stored in memory for this browser session.',
+      ),
+    );
+  }
+
+  async function handleUnlock(): Promise<void> {
+    if (activeAction !== 'idle' || currentSettings === null || sessionApiKey !== null) {
+      return;
+    }
+    const keyCheck: Result<string, ValidationError> = validateApiKey(
+      elements.unlockApiKeyInput.value,
+    );
+    if (!keyCheck.ok) {
+      setBannerState(
+        elements.statusBanner,
+        'error',
+        formatValidationError(keyCheck.error, adapter.translate),
+      );
+      return;
+    }
+    activeAction = 'unlocking';
+    syncControls();
+    setBannerState(elements.statusBanner, 'none', '');
+
+    try {
+      await verifyAndUnlock(currentSettings, keyCheck.value);
+    } finally {
+      activeAction = 'idle';
+      syncControls();
+    }
+  }
+
+  async function handleEndSession(): Promise<void> {
+    if (activeAction !== 'idle' || currentSettings === null || sessionApiKey === null) {
+      return;
+    }
+    activeAction = 'saving';
+    syncControls();
+    try {
+      const cleared: Result<void, StorageError> = await clearSessionData(adapter.sessionStorage);
+      if (!cleared.ok) {
+        setBannerState(
+          elements.statusBanner,
+          'error',
+          formatStorageError(cleared.error, adapter.translate),
+        );
+        return;
+      }
+      sessionApiKey = null;
+      refreshView();
+      setBannerState(
+        elements.statusBanner,
+        'info',
+        localizeMessage(
+          adapter.translate,
+          'statusSessionEnded',
+          'Session ended. Ephemeral API key and alias history cleared.',
+        ),
+      );
+    } finally {
+      activeAction = 'idle';
+      syncControls();
     }
   }
 
   async function handleTestConnection(): Promise<void> {
-    if (activeAction !== 'idle' || currentSettings === null) {
+    if (activeAction !== 'idle' || currentSettings === null || sessionApiKey === null) {
       return;
     }
     activeAction = 'testing';
-    applyControlStates(elements, currentSettings, activeAction, adapter);
+    syncControls();
     setBannerState(elements.statusBanner, 'none', '');
 
     try {
@@ -494,7 +499,7 @@ export async function bootstrapOptions(
       }
       const sessionResult: Result<JmapSession, JmapError> = await discoverSession(
         currentSettings.serverOrigin,
-        currentSettings.apiKey,
+        sessionApiKey,
         adapter.fetchHttp,
       );
       if (!sessionResult.ok) {
@@ -516,7 +521,7 @@ export async function bootstrapOptions(
       );
     } finally {
       activeAction = 'idle';
-      applyControlStates(elements, currentSettings, activeAction, adapter);
+      syncControls();
     }
   }
 
@@ -525,10 +530,11 @@ export async function bootstrapOptions(
       return;
     }
     activeAction = 'saving';
-    applyControlStates(elements, currentSettings, activeAction, adapter);
+    syncControls();
     try {
       const resetResult: Result<void, StorageError> = await resetAllSettings(
         adapter.storage,
+        adapter.sessionStorage,
         adapter.permissions,
         currentSettings.serverOrigin,
       );
@@ -541,6 +547,7 @@ export async function bootstrapOptions(
         return;
       }
       currentSettings = null;
+      sessionApiKey = null;
       elements.serverUrlInput.value = '';
       elements.newDomainInput.value = '';
       refreshView();
@@ -555,7 +562,7 @@ export async function bootstrapOptions(
       );
     } finally {
       activeAction = 'idle';
-      applyControlStates(elements, currentSettings, activeAction, adapter);
+      syncControls();
     }
   }
 
@@ -566,6 +573,18 @@ export async function bootstrapOptions(
     currentSettings = initialLoad.value;
     if (currentSettings !== null) {
       elements.serverUrlInput.value = currentSettings.serverOrigin;
+      const sessionKeyLoad: Result<string | null, StorageError> = await loadSessionApiKey(
+        adapter.sessionStorage,
+      );
+      if (sessionKeyLoad.ok) {
+        sessionApiKey = sessionKeyLoad.value;
+      } else {
+        setBannerState(
+          elements.statusBanner,
+          'error',
+          formatStorageError(sessionKeyLoad.error, adapter.translate),
+        );
+      }
     }
   } else {
     setBannerState(
@@ -578,7 +597,7 @@ export async function bootstrapOptions(
 
   function onSetupFieldInput(): void {
     if (activeAction === 'idle') {
-      applyControlStates(elements, currentSettings, activeAction, adapter);
+      syncControls();
       setBannerState(elements.statusBanner, 'none', '');
     }
   }
@@ -586,6 +605,11 @@ export async function bootstrapOptions(
   function onSetupSubmit(event: SubmitEvent): void {
     event.preventDefault();
     void handleSave();
+  }
+
+  function onUnlockSubmit(event: SubmitEvent): void {
+    event.preventDefault();
+    void handleUnlock();
   }
 
   function onAddDomainSubmit(event: SubmitEvent): void {
@@ -597,20 +621,28 @@ export async function bootstrapOptions(
     void handleTestConnection();
   }
 
+  function onEndSessionClick(): void {
+    void handleEndSession();
+  }
+
   function onResetClick(): void {
     void handleResetAll();
   }
 
   function onPageHide(): void {
     elements.apiKeyInput.value = '';
+    elements.unlockApiKeyInput.value = '';
   }
 
   doc.defaultView?.addEventListener('pagehide', onPageHide);
   elements.serverUrlInput.addEventListener('input', onSetupFieldInput);
   elements.apiKeyInput.addEventListener('input', onSetupFieldInput);
+  elements.unlockApiKeyInput.addEventListener('input', onSetupFieldInput);
   elements.optionsForm.addEventListener('submit', onSetupSubmit);
+  elements.unlockForm.addEventListener('submit', onUnlockSubmit);
   elements.addDomainForm.addEventListener('submit', onAddDomainSubmit);
   elements.testButton.addEventListener('click', onTestClick);
+  elements.endSessionButton.addEventListener('click', onEndSessionClick);
   elements.resetButton.addEventListener('click', onResetClick);
 }
 

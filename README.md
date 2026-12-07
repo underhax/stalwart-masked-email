@@ -15,6 +15,7 @@ Firefox Manifest V3 extension for creating masked email aliases on a Stalwart Ma
 - Manages optional additional email domains and default domain selection in settings.
 - Configures optional alias expiration via presets or custom days, hours, and minutes (up to 3650 days).
 - Copies the created alias to the clipboard and displays expiration time with local UTC offset.
+- Retains created aliases in `browser.storage.session` (RAM-only) with automatic expiration pruning, domain-filtered re-copying on matching tabs, and a full session overview on empty tabs.
 - Opens from the toolbar or via `Alt+Shift+M` (`Option+Shift+M` on macOS).
 - Localized in English, Spanish, French, Russian, German, and Ukrainian.
 
@@ -59,7 +60,8 @@ Firefox Manifest V3 extension for creating masked email aliases on a Stalwart Ma
 - Zero runtime dependencies, no background scripts, and no content scripts.
 - Static permissions are restricted to `activeTab`, `storage`, and `clipboardWrite`. Network access uses per-origin runtime grants (`optional_host_permissions: ["https://*/*"]`), revoked on reset or server origin change.
 - Content Security Policy enforces `default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https:; form-action 'none'; base-uri 'none'; frame-ancestors 'none'`. All dynamic DOM text is assigned via `textContent`.
-- API keys are stored only in `browser.storage.local` under a write-only UI model, never prefilled into inputs, cleared on save and `pagehide`, and redacted from error messages.
+- API keys are never written to disk: non-secret server and domain settings reside in `browser.storage.local` (with automatic scrubbing of any legacy `apiKey` fields), while the active API key and created alias history reside strictly in `browser.storage.session` (RAM-only) under a write-only UI model, cleared on `End Session`, browser exit, and `pagehide`, and redacted from error messages.
+- Private Browsing aliases are isolated from normal windows across Firefox's spanning session storage.
 - All JMAP requests require HTTPS, `redirect: "error"`, `credentials: "omit"`, `cache: "no-store"`, `referrerPolicy: "no-referrer"`, a 10-second timeout, a 64 KB response size limit, and same-origin validation of `apiUrl`.
 - No analytics, telemetry, or third-party network requests (`data_collection_permissions.required: ["none"]`).
 
@@ -72,14 +74,15 @@ Create a dedicated Stalwart API key for your account using Replace permissions w
 
 ## Configuration
 
-1. Open extension settings (opens automatically when unconfigured).
+1. Open extension settings (opens automatically when unconfigured or when the browser session is locked).
 2. Enter the HTTPS origin of your Stalwart server and your API key.
-3. Select Verify & Save to grant host permission for that origin, verify `/jmap/session`, and store settings.
-4. Optionally add additional email domains and choose a default domain.
+3. Select Verify & Save to grant host permission for that origin, verify `/jmap/session`, persist non-secret settings, and unlock the browser session in RAM.
+4. On subsequent browser restarts, paste your API key into Verify & Unlock Session (or use End Session to wipe ephemeral credentials and alias history from memory).
+5. Optionally add additional email domains and choose a default domain.
 
 ## Build from Source
 
-Prerequisites: Node.js 26.x and npm.
+Prerequisites: Linux or macOS, Node.js 26.x, and npm.
 
 ```bash
 npm ci --ignore-scripts

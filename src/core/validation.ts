@@ -85,9 +85,6 @@ export function validateApiKey(raw: string): Result<string, ValidationError> {
   return ok(trimmed);
 }
 
-/**
- * Enforces strict same-origin and HTTPS invariants on the JMAP session apiUrl before sending Bearer tokens.
- */
 export function validateSameOriginApiUrl(
   rawApiUrl: string,
   serverOrigin: string,
@@ -326,9 +323,6 @@ function readOwnGroup(groups: Record<string, string> | undefined, key: string): 
   return groups[key];
 }
 
-/**
- * Validates the generated address before clipboard write to prevent pastejacking from untrusted responses.
- */
 export function validateGeneratedEmail(raw: unknown): Result<string, ValidationError> {
   if (typeof raw !== 'string') {
     return validationErr('generated_email_invalid');
@@ -356,4 +350,71 @@ export function formatAddressPreview(prefix: string, domain: string): string {
     return `<random16>.<code16>@${domainLabel}`;
   }
   return `${cleanPrefix}.<code16>@${domainLabel}`;
+}
+
+function isIpLiteral(host: string): boolean {
+  return IPV4_HOST_PATTERN.test(host) || host.startsWith('[') || host.includes(':');
+}
+
+interface NormalizedMatchHost {
+  readonly host: string;
+  readonly isIp: boolean;
+  readonly protocol: string;
+}
+
+function extractNormalizedMatchHost(rawUrl: string | undefined): NormalizedMatchHost | null {
+  if (rawUrl === undefined) {
+    return null;
+  }
+  const parsed: URL | null = parseUrlSafe(rawUrl.trim());
+  if (parsed === null || (parsed.protocol !== 'https:' && parsed.protocol !== 'http:')) {
+    return null;
+  }
+  let host: string = parsed.hostname.toLowerCase();
+  if (host.endsWith('.')) {
+    host = host.slice(0, -1);
+  }
+  if (host.length === 0) {
+    return null;
+  }
+  const isIp: boolean = isIpLiteral(host);
+  if (!isIp && host.startsWith('www.')) {
+    const stripped: string = host.slice(4);
+    if (stripped.includes('.')) {
+      host = stripped;
+    }
+  }
+  return { host, isIp, protocol: parsed.protocol };
+}
+
+export function matchesTabDomain(
+  tabUrl: string | undefined,
+  storedForDomain: string | undefined,
+): boolean {
+  const tabHost: NormalizedMatchHost | null = extractNormalizedMatchHost(tabUrl);
+  const entryHost: NormalizedMatchHost | null = extractNormalizedMatchHost(storedForDomain);
+  if (tabHost === null || entryHost === null || tabHost.protocol !== entryHost.protocol) {
+    return false;
+  }
+  if (tabHost.host === entryHost.host) {
+    return true;
+  }
+  if (tabHost.isIp || entryHost.isIp) {
+    return false;
+  }
+  if (!tabHost.host.includes('.') || !entryHost.host.includes('.')) {
+    return false;
+  }
+  return tabHost.host.endsWith(`.${entryHost.host}`) || entryHost.host.endsWith(`.${tabHost.host}`);
+}
+
+export function formatDisplayOrigin(rawOrigin: string | undefined): string {
+  if (rawOrigin === undefined) {
+    return '';
+  }
+  const parsed: URL | null = parseUrlSafe(rawOrigin.trim());
+  if (parsed === null || (parsed.protocol !== 'https:' && parsed.protocol !== 'http:')) {
+    return '';
+  }
+  return parsed.hostname.toLowerCase().replace(LEADING_WWW_PATTERN, '');
 }

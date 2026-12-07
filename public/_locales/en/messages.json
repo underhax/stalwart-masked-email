@@ -5,11 +5,14 @@
   "btnAddDomain": {
     "message": "Add"
   },
+  "btnClearHistory": {
+    "message": "Clear"
+  },
   "btnClearPrefixAria": {
     "message": "Use server-generated random prefix"
   },
-  "btnCopyAgain": {
-    "message": "Copy Again"
+  "btnCopy": {
+    "message": "Copy"
   },
   "btnCreate": {
     "message": "Create & Copy"
@@ -17,8 +20,14 @@
   "btnCreateAnother": {
     "message": "Create Another"
   },
+  "btnCreateNew": {
+    "message": "Create Masked Email"
+  },
   "btnCreating": {
     "message": "Creating..."
+  },
+  "btnEndSession": {
+    "message": "End Session"
   },
   "btnOpenSettings": {
     "message": "Open Settings"
@@ -44,6 +53,12 @@
   "btnTesting": {
     "message": "Testing..."
   },
+  "btnUnlock": {
+    "message": "Verify & Unlock Session"
+  },
+  "btnUnlocking": {
+    "message": "Verifying & Unlocking..."
+  },
   "copyFailed": {
     "message": "Copy failed — use button below"
   },
@@ -65,7 +80,7 @@
     "message": "API key must contain 1–512 printable ASCII characters without spaces."
   },
   "errApiKeyMissing": {
-    "message": "Enter an API key or save an existing configured key."
+    "message": "Enter a Stalwart API key."
   },
   "errDescriptionInvalid": {
     "message": "Description must be 256 characters or fewer without control characters."
@@ -193,10 +208,10 @@
     "message": "Open Stalwart Masked Email popup"
   },
   "optionsApiKeyHint": {
-    "message": "Write-only field. In Stalwart, use Replace permissions with only: Sign in to the server + Masked emails Management: Create masked emails."
+    "message": "Stored in session memory only (never written to disk). In Stalwart, use Replace permissions with only: Sign in to the server + Masked emails Management: Create masked emails."
   },
   "optionsApiKeyPlaceholder": {
-    "message": "Paste API_... key to set or rotate"
+    "message": "Paste API_... key for this browser session"
   },
   "optionsDomainsHint": {
     "message": "Add extra domains enabled on your Stalwart account to select them from the popup."
@@ -209,6 +224,9 @@
   },
   "optionsTitle": {
     "message": "Stalwart Masked Email Settings"
+  },
+  "optionsUnlockHint": {
+    "message": "Enter your API key to unlock this browser session. The key stays in memory until Firefox closes or you end the session."
   },
   "placeholderDescription": {
     "message": "e.g. Shop Example"
@@ -239,8 +257,14 @@
   "resultTitle": {
     "message": "Masked Email Created"
   },
-  "statusConfigured": {
-    "message": "Configured"
+  "sessionAllTitle": {
+    "message": "Session Masked Emails"
+  },
+  "sessionEmptyNotice": {
+    "message": "No masked emails created in this session yet."
+  },
+  "sessionSiteTitle": {
+    "message": "Masked Emails for This Site"
   },
   "statusConnectionOk": {
     "message": "Connection verified. Stalwart JMAP capability is active."
@@ -256,6 +280,18 @@
   },
   "statusSaved": {
     "message": "Connection verified and settings saved."
+  },
+  "statusSessionActive": {
+    "message": "Active (session)"
+  },
+  "statusSessionEnded": {
+    "message": "Session ended. Ephemeral API key and alias history cleared."
+  },
+  "statusSessionLocked": {
+    "message": "Session locked"
+  },
+  "statusSessionUnlocked": {
+    "message": "Session unlocked. API key stored in memory for this browser session."
   },
   "unconfiguredText": {
     "message": "Configure your Stalwart server URL and API key before creating masked emails."

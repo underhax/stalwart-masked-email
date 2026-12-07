@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFirefoxAdapter } from '../src/adapter/firefox.ts';
-import { SYNTHETIC_SERVER_ORIGIN } from './helpers.ts';
+import { SYNTHETIC_API_KEY, SYNTHETIC_SERVER_ORIGIN } from './helpers.ts';
 
 function noopClose(): void {}
 
@@ -32,19 +32,24 @@ describe('createFirefoxAdapter', () => {
     expect(() => createFirefoxAdapter()).toThrow('Firefox WebExtension browser API is invalid.');
   });
 
-  it('delegates storage, permissions, tabs, runtime, fetch, clipboard, and i18n calls', async () => {
-    const getMock = vi.fn(async () => ({
+  it('delegates local/session storage, permissions, tabs context, runtime, fetch, clipboard, and i18n calls', async () => {
+    const localGetMock = vi.fn(async () => ({
       stalwartSettings: { serverOrigin: SYNTHETIC_SERVER_ORIGIN },
     }));
-    const setMock = vi.fn(async () => undefined);
-    const removeMock = vi.fn(async () => undefined);
+    const localSetMock = vi.fn(async () => undefined);
+    const localRemoveMock = vi.fn(async () => undefined);
+    const sessionGetMock = vi.fn(async () => ({
+      stalwartSessionAuth: { apiKey: SYNTHETIC_API_KEY },
+    }));
+    const sessionSetMock = vi.fn(async () => undefined);
+    const sessionRemoveMock = vi.fn(async () => undefined);
     const containsMock = vi.fn(async () => true);
     const requestMock = vi.fn(async () => true);
     const removePermMock = vi.fn(async () => true);
     const queryTabsMock = vi
-      .fn<() => Promise<readonly { readonly url?: string }[]>>()
-      .mockResolvedValueOnce([{ url: 'https://shop.example.org/signup' }])
-      .mockResolvedValueOnce([{}])
+      .fn<() => Promise<readonly { readonly incognito?: boolean; readonly url?: string }[]>>()
+      .mockResolvedValueOnce([{ incognito: true, url: 'https://shop.example.org/signup' }])
+      .mockResolvedValueOnce([{ incognito: false }])
       .mockResolvedValueOnce([]);
     const openOptionsMock = vi.fn(async () => undefined);
     const getMessageMock = vi.fn(
@@ -64,9 +69,14 @@ describe('createFirefoxAdapter', () => {
         runtime: { openOptionsPage: openOptionsMock },
         storage: {
           local: {
-            get: getMock,
-            remove: removeMock,
-            set: setMock,
+            get: localGetMock,
+            remove: localRemoveMock,
+            set: localSetMock,
+          },
+          session: {
+            get: sessionGetMock,
+            remove: sessionRemoveMock,
+            set: sessionSetMock,
           },
         },
         tabs: { query: queryTabsMock },
@@ -92,12 +102,23 @@ describe('createFirefoxAdapter', () => {
     expect(await adapter.storage.get('missingKey')).toBeUndefined();
     await adapter.storage.set({ stalwartSettings: {} });
     await adapter.storage.remove('stalwartSettings');
+
+    expect(await adapter.sessionStorage.get('stalwartSessionAuth')).toEqual({
+      apiKey: SYNTHETIC_API_KEY,
+    });
+    expect(await adapter.sessionStorage.get('missingSessionKey')).toBeUndefined();
+    await adapter.sessionStorage.set({ stalwartSessionAuth: {} });
+    await adapter.sessionStorage.remove('stalwartSessionAuth');
+
     expect(await adapter.permissions.containsOrigin(SYNTHETIC_SERVER_ORIGIN)).toBe(true);
     expect(await adapter.permissions.requestOrigin(SYNTHETIC_SERVER_ORIGIN)).toBe(true);
     expect(await adapter.permissions.removeOrigin(SYNTHETIC_SERVER_ORIGIN)).toBe(true);
-    expect(await adapter.getActiveTabUrl()).toBe('https://shop.example.org/signup');
-    expect(await adapter.getActiveTabUrl()).toBeUndefined();
-    expect(await adapter.getActiveTabUrl()).toBeUndefined();
+    expect(await adapter.getActiveTabContext()).toEqual({
+      incognito: true,
+      url: 'https://shop.example.org/signup',
+    });
+    expect(await adapter.getActiveTabContext()).toEqual({ incognito: false });
+    expect(await adapter.getActiveTabContext()).toEqual({ incognito: false });
     await adapter.openOptionsPage();
     adapter.closePopup();
     expect(closeSpy).toHaveBeenCalledTimes(1);
@@ -116,6 +137,8 @@ describe('createFirefoxAdapter', () => {
     expect(removePermMock).toHaveBeenCalledWith({ origins: [`${SYNTHETIC_SERVER_ORIGIN}/*`] });
     expect(writeTextMock).toHaveBeenCalledWith('alias@example.com');
     expect(openOptionsMock).toHaveBeenCalledTimes(1);
+    expect(sessionSetMock).toHaveBeenCalledWith({ stalwartSessionAuth: {} });
+    expect(sessionRemoveMock).toHaveBeenCalledWith('stalwartSessionAuth');
   });
 
   it('handles missing navigator, clipboard, window, and rejected clipboard writes', async () => {
@@ -124,7 +147,10 @@ describe('createFirefoxAdapter', () => {
       value: {
         permissions: { contains: vi.fn(), remove: vi.fn(), request: vi.fn() },
         runtime: { openOptionsPage: vi.fn() },
-        storage: { local: { get: vi.fn(), remove: vi.fn(), set: vi.fn() } },
+        storage: {
+          local: { get: vi.fn(), remove: vi.fn(), set: vi.fn() },
+          session: { get: vi.fn(), remove: vi.fn(), set: vi.fn() },
+        },
         tabs: { query: vi.fn() },
       },
       writable: true,

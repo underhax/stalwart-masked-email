@@ -31,6 +31,7 @@ interface ManifestJson {
     readonly page?: string;
   };
   readonly permissions?: readonly string[];
+  readonly version?: string;
 }
 
 function readJsonFile<T>(relativePath: string): T {
@@ -85,7 +86,9 @@ describe('manifest, icon, and i18n security invariants', () => {
     expect(css).toContain('.field[hidden]');
     expect(css).toContain('.card[hidden]');
     expect(css).toContain('.section-stack[hidden]');
+    expect(css).toContain('.session-email-list[hidden]');
     expect(css).toContain('.stack-form[hidden]');
+    expect(css).toContain('.unlock-section[hidden]');
   });
 
   it('verifies all __MSG_*__ manifest placeholders and HTML data-i18n* keys exist across all supported locales', () => {
@@ -133,5 +136,24 @@ describe('manifest, icon, and i18n security invariants', () => {
         expect(Object.hasOwn(enMessages, key)).toBe(true);
       }
     }
+  });
+
+  it('keeps extension version synchronized across manifest.json, package.json, and package-lock.json', () => {
+    interface PackageJson {
+      readonly version?: string;
+    }
+    interface PackageLockJson {
+      readonly packages?: Record<string, { readonly version?: string }>;
+      readonly version?: string;
+    }
+
+    const manifest: ManifestJson = readJsonFile<ManifestJson>('public/manifest.json');
+    const pkg: PackageJson = readJsonFile<PackageJson>('package.json');
+    const lock: PackageLockJson = readJsonFile<PackageLockJson>('package-lock.json');
+
+    expect(manifest.version).toMatch(/^\d+\.\d+\.\d+$/u);
+    expect(pkg.version).toBe(manifest.version);
+    expect(lock.version).toBe(manifest.version);
+    expect(lock.packages?.['']?.version).toBe(manifest.version);
   });
 });

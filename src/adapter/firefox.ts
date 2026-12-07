@@ -1,18 +1,32 @@
-import type { FetchFn, PermissionsPort, StoragePort, TranslateFn } from '../core/types.ts';
+import type {
+  ActiveTabContext,
+  FetchFn,
+  PermissionsPort,
+  StoragePort,
+  TranslateFn,
+} from '../core/types.ts';
 
 export interface BrowserAdapter {
   readonly closePopup: () => void;
   readonly copyToClipboard: (text: string) => Promise<boolean>;
   readonly fetchHttp: FetchFn;
-  readonly getActiveTabUrl: () => Promise<string | undefined>;
+  readonly getActiveTabContext: () => Promise<ActiveTabContext>;
   readonly openOptionsPage: () => Promise<void>;
   readonly permissions: PermissionsPort;
+  readonly sessionStorage: StoragePort;
   readonly storage: StoragePort;
   readonly translate: TranslateFn;
 }
 
 interface WebExtensionTab {
+  readonly incognito?: boolean;
   readonly url?: string;
+}
+
+interface WebExtensionStorageArea {
+  readonly get: (key: string) => Promise<Record<string, unknown>>;
+  readonly remove: (key: string) => Promise<void>;
+  readonly set: (items: Record<string, unknown>) => Promise<void>;
 }
 
 interface WebExtensionBrowser {
@@ -31,11 +45,8 @@ interface WebExtensionBrowser {
     readonly openOptionsPage: () => Promise<void>;
   };
   readonly storage: {
-    readonly local: {
-      readonly get: (key: string) => Promise<Record<string, unknown>>;
-      readonly remove: (key: string) => Promise<void>;
-      readonly set: (items: Record<string, unknown>) => Promise<void>;
-    };
+    readonly local: WebExtensionStorageArea;
+    readonly session: WebExtensionStorageArea;
   };
   readonly tabs: {
     readonly query: (queryInfo: {
@@ -79,27 +90,32 @@ function closePopupWindow(): void {
   }
 }
 
-/**
- * Wraps Firefox WebExtension and Web APIs behind typed ports so core logic stays platform-agnostic.
- */
-export function createFirefoxAdapter(): BrowserAdapter {
-  const browserApi: WebExtensionBrowser = resolveFirefoxBrowser();
-
-  async function getStorageRecord(key: string): Promise<unknown> {
-    const result: Record<string, unknown> = await browserApi.storage.local.get(key);
+function createStoragePort(area: WebExtensionStorageArea): StoragePort {
+  async function getRecord(key: string): Promise<unknown> {
+    const result: Record<string, unknown> = await area.get(key);
     if (!Object.hasOwn(result, key)) {
       return undefined;
     }
     return result[key];
   }
 
-  async function setStorageRecord(items: Record<string, unknown>): Promise<void> {
-    await browserApi.storage.local.set(items);
+  async function setRecord(items: Record<string, unknown>): Promise<void> {
+    await area.set(items);
   }
 
-  async function removeStorageRecord(key: string): Promise<void> {
-    await browserApi.storage.local.remove(key);
+  async function removeRecord(key: string): Promise<void> {
+    await area.remove(key);
   }
+
+  return {
+    get: getRecord,
+    remove: removeRecord,
+    set: setRecord,
+  };
+}
+
+export function createFirefoxAdapter(): BrowserAdapter {
+  const browserApi: WebExtensionBrowser = resolveFirefoxBrowser();
 
   async function containsOrigin(origin: string): Promise<boolean> {
     return browserApi.permissions.contains({ origins: [`${origin}/*`] });
@@ -113,13 +129,17 @@ export function createFirefoxAdapter(): BrowserAdapter {
     return browserApi.permissions.remove({ origins: [`${origin}/*`] });
   }
 
-  async function getActiveTabUrl(): Promise<string | undefined> {
+  async function getActiveTabContext(): Promise<ActiveTabContext> {
     const tabs: readonly WebExtensionTab[] = await browserApi.tabs.query({
       active: true,
       currentWindow: true,
     });
     const activeTab: WebExtensionTab | undefined = tabs[0];
-    return typeof activeTab?.url === 'string' ? activeTab.url : undefined;
+    const incognito: boolean = activeTab?.incognito === true;
+    if (typeof activeTab?.url === 'string') {
+      return { incognito, url: activeTab.url };
+    }
+    return { incognito };
   }
 
   async function openOptionsPage(): Promise<void> {
@@ -152,18 +172,15 @@ export function createFirefoxAdapter(): BrowserAdapter {
     closePopup: closePopupWindow,
     copyToClipboard,
     fetchHttp: defaultFetch,
-    getActiveTabUrl,
+    getActiveTabContext,
     openOptionsPage,
     permissions: {
       containsOrigin,
       removeOrigin,
       requestOrigin,
     },
-    storage: {
-      get: getStorageRecord,
-      remove: removeStorageRecord,
-      set: setStorageRecord,
-    },
+    sessionStorage: createStoragePort(browserApi.storage.session),
+    storage: createStoragePort(browserApi.storage.local),
     translate,
   };
 }

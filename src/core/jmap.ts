@@ -48,9 +48,6 @@ function getOwnProperty(obj: Record<string, unknown>, key: string): unknown {
   return obj[key];
 }
 
-/**
- * Redacts explicit credentials and token patterns before any error text reaches UI or logs.
- */
 export function sanitizeSecret(message: string, apiKey: string): string {
   let clean: string = message
     .replaceAll(BEARER_TOKEN_PATTERN, 'Bearer [REDACTED]')

@@ -5,11 +5,14 @@
   "btnAddDomain": {
     "message": "Добавить"
   },
+  "btnClearHistory": {
+    "message": "Очистить"
+  },
   "btnClearPrefixAria": {
     "message": "Использовать случайный префикс сервера"
   },
-  "btnCopyAgain": {
-    "message": "Копировать снова"
+  "btnCopy": {
+    "message": "Копировать"
   },
   "btnCreate": {
     "message": "Создать и скопировать"
@@ -17,8 +20,14 @@
   "btnCreateAnother": {
     "message": "Создать ещё"
   },
+  "btnCreateNew": {
+    "message": "Создать Masked Email"
+  },
   "btnCreating": {
     "message": "Создание..."
+  },
+  "btnEndSession": {
+    "message": "Завершить сессию"
   },
   "btnOpenSettings": {
     "message": "Открыть настройки"
@@ -44,6 +53,12 @@
   "btnTesting": {
     "message": "Проверка..."
   },
+  "btnUnlock": {
+    "message": "Проверить и разблокировать"
+  },
+  "btnUnlocking": {
+    "message": "Проверка и разблокировка..."
+  },
   "copyFailed": {
     "message": "Не удалось скопировать — используйте кнопку ниже"
   },
@@ -65,7 +80,7 @@
     "message": "API-ключ должен содержать 1–512 печатных ASCII-символов без пробелов."
   },
   "errApiKeyMissing": {
-    "message": "Введите API-ключ перед сохранением."
+    "message": "Введите API-ключ Stalwart."
   },
   "errDescriptionInvalid": {
     "message": "Описание не должно превышать 256 символов и содержать управляющие символы."
@@ -193,10 +208,10 @@
     "message": "Открыть окно Stalwart Masked Email"
   },
   "optionsApiKeyHint": {
-    "message": "Поле только для записи. В Stalwart выберите «Replace permissions» и выдайте только: «Sign in to the server» + «Masked emails Management: Create masked emails»."
+    "message": "Хранится только в памяти сессии (на диск не записывается). В Stalwart выберите «Replace permissions» и выдайте только: «Sign in to the server» + «Masked emails Management: Create masked emails»."
   },
   "optionsApiKeyPlaceholder": {
-    "message": "Вставьте ключ API_..."
+    "message": "Вставьте ключ API_... для текущей сессии"
   },
   "optionsDomainsHint": {
     "message": "Добавьте дополнительные домены аккаунта Stalwart для быстрого выбора в окне создания."
@@ -209,6 +224,9 @@
   },
   "optionsTitle": {
     "message": "Настройки Stalwart Masked Email"
+  },
+  "optionsUnlockHint": {
+    "message": "Введите API-ключ для разблокировки текущей сессии браузера. Ключ остаётся в памяти до закрытия Firefox или завершения сессии."
   },
   "placeholderDescription": {
     "message": "напр. Магазин Example"
@@ -239,8 +257,14 @@
   "resultTitle": {
     "message": "Masked Email создан"
   },
-  "statusConfigured": {
-    "message": "Настроен"
+  "sessionAllTitle": {
+    "message": "Созданные за сессию адреса"
+  },
+  "sessionEmptyNotice": {
+    "message": "В этой сессии ещё не создано ни одного адреса."
+  },
+  "sessionSiteTitle": {
+    "message": "Адреса для этого сайта"
   },
   "statusConnectionOk": {
     "message": "Соединение подтверждено. Поддержка Stalwart JMAP активна."
@@ -256,6 +280,18 @@
   },
   "statusSaved": {
     "message": "Соединение подтверждено и настройки сохранены."
+  },
+  "statusSessionActive": {
+    "message": "Активна (сессия)"
+  },
+  "statusSessionEnded": {
+    "message": "Сессия завершена. API-ключ и история адресов очищены из памяти."
+  },
+  "statusSessionLocked": {
+    "message": "Сессия заблокирована"
+  },
+  "statusSessionUnlocked": {
+    "message": "Сессия разблокирована. API-ключ сохранён в памяти на время текущей сессии браузера."
   },
   "unconfiguredText": {
     "message": "Укажите URL сервера Stalwart и API-ключ перед созданием адресов."

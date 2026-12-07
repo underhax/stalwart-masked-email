@@ -49,26 +49,42 @@ export interface StorageError {
 
 export interface StoredSettings {
   readonly accountDomain?: string;
-  readonly apiKey: string;
   readonly defaultEmailDomain: string;
   readonly emailDomains: readonly string[];
   readonly serverOrigin: string;
 }
 
-/**
- * Write-only projection exposed to the Options view so the stored API key never reaches UI state.
- */
 export interface SettingsView {
   readonly accountDomain?: string;
   readonly defaultEmailDomain: string;
   readonly emailDomains: readonly string[];
-  readonly hasApiKey: boolean;
+  readonly hasSessionKey: boolean;
+  readonly isConfigured: boolean;
   readonly serverOrigin: string;
 }
 
 export interface SaveSettingsInput {
-  readonly newApiKey: string;
+  readonly apiKey: string;
   readonly serverUrl: string;
+}
+
+export interface ValidatedSaveSettings {
+  readonly apiKey: string;
+  readonly settings: StoredSettings;
+}
+
+export interface SessionMaskedEmail {
+  readonly createdAt: string;
+  readonly description?: string;
+  readonly email: string;
+  readonly expiresAt?: string;
+  readonly forDomain?: string;
+  readonly incognito: boolean;
+}
+
+export interface ActiveTabContext {
+  readonly incognito: boolean;
+  readonly url?: string;
 }
 
 export interface TabDefaults {

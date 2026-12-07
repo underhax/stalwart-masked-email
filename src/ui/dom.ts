@@ -17,7 +17,7 @@ const VALIDATION_KEY_MAP: Record<ValidationError['code'], string> = {
 
 const VALIDATION_FALLBACK_MAP: Record<ValidationError['code'], string> = {
   api_key_invalid: 'API key must contain 1–512 printable ASCII characters without spaces.',
-  api_key_missing: 'Enter an API key or save an existing configured key.',
+  api_key_missing: 'Enter a Stalwart API key.',
   api_url_cross_origin: 'Server returned a cross-origin or non-HTTPS apiUrl.',
   description_invalid: 'Description must be 256 characters or fewer without control characters.',
   email_domain_invalid: 'Email domain must be a valid lowercase domain name (e.g. example.com).',

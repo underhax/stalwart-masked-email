@@ -337,45 +337,51 @@
       </section>
 
       <section
-        id="result-panel"
+        id="session-panel"
         class="card"
         hidden
       >
+        <div class="session-panel-header">
+          <p
+            id="session-panel-title"
+            class="result-title"
+          ></p>
+          <button
+            id="clear-history-button"
+            class="btn btn-ghost btn-compact"
+            type="button"
+            data-i18n="btnClearHistory"
+            hidden
+          >
+            Clear
+          </button>
+        </div>
         <p
-          class="result-title"
-          data-i18n="resultTitle"
-        >
-          Masked Email Created
-        </p>
-        <code
-          id="generated-email"
-          class="generated-email"
-        ></code>
-        <p
-          id="result-expiration"
-          class="result-expiration"
+          id="session-copy-status"
+          class="copy-status"
           hidden
         ></p>
         <p
-          id="copy-status"
-          class="copy-status"
-        ></p>
+          id="session-empty-notice"
+          class="notice-text"
+          data-i18n="sessionEmptyNotice"
+          hidden
+        >
+          No masked emails created in this session yet.
+        </p>
+        <ul
+          id="session-email-list"
+          class="session-email-list"
+          hidden
+        ></ul>
         <div class="button-row">
           <button
-            id="copy-again-button"
+            id="session-create-button"
             class="btn btn-primary"
             type="button"
-            data-i18n="btnCopyAgain"
+            data-i18n="btnCreateNew"
           >
-            Copy Again
-          </button>
-          <button
-            id="create-another-button"
-            class="btn btn-secondary"
-            type="button"
-            data-i18n="btnCreateAnother"
-          >
-            Create Another
+            Create Masked Email
           </button>
         </div>
       </section>

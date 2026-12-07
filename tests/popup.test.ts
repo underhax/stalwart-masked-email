@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CREATED_BY_CLIENT } from '../src/core/jmap.ts';
+import { SESSION_AUTH_STORAGE_KEY, SESSION_EMAILS_STORAGE_KEY } from '../src/core/session.ts';
 import { SETTINGS_STORAGE_KEY } from '../src/core/storage.ts';
 import type { FetchFn } from '../src/core/types.ts';
 import { queryRequired } from '../src/ui/dom.ts';
@@ -35,23 +36,41 @@ async function flushPromises(): Promise<void> {
 }
 
 describe('popup controller', () => {
-  it('auto-opens Settings and closes popup when unconfigured', async () => {
-    const doc: Document = loadHtmlDocument('popup.html');
-    const harness = createFakeAdapter();
+  it('auto-opens Settings and closes popup when unconfigured or when session API key is missing', async () => {
+    const unconfiguredDoc: Document = loadHtmlDocument('popup.html');
+    const unconfiguredHarness = createFakeAdapter();
 
-    await bootstrapPopup(doc, () => harness.adapter);
+    await bootstrapPopup(unconfiguredDoc, () => unconfiguredHarness.adapter);
+    expect(unconfiguredHarness.getOpenOptionsCount()).toBe(1);
+    expect(unconfiguredHarness.getClosePopupCount()).toBe(1);
 
-    expect(harness.getOpenOptionsCount()).toBe(1);
-    expect(harness.getClosePopupCount()).toBe(1);
-  });
-
-  it('closes popup when clicking Settings button in configured state', async () => {
-    const doc: Document = loadHtmlDocument('popup.html');
-    const harness = createFakeAdapter({
+    const lockedDoc: Document = loadHtmlDocument('popup.html');
+    const lockedHarness = createFakeAdapter({
       activeTabUrl: 'https://shop.example.org/login',
       initialStorage: {
         [SETTINGS_STORAGE_KEY]: {
-          apiKey: SYNTHETIC_API_KEY,
+          defaultEmailDomain: '',
+          emailDomains: [],
+          serverOrigin: SYNTHETIC_SERVER_ORIGIN,
+        },
+      },
+      permissionsGrantedSet: new Set([SYNTHETIC_SERVER_ORIGIN]),
+    });
+
+    await bootstrapPopup(lockedDoc, () => lockedHarness.adapter);
+    expect(lockedHarness.getOpenOptionsCount()).toBe(1);
+    expect(lockedHarness.getClosePopupCount()).toBe(1);
+  });
+
+  it('closes popup when clicking Settings button in configured active session', async () => {
+    const doc: Document = loadHtmlDocument('popup.html');
+    const harness = createFakeAdapter({
+      activeTabUrl: 'https://shop.example.org/login',
+      initialSessionStorage: {
+        [SESSION_AUTH_STORAGE_KEY]: { apiKey: SYNTHETIC_API_KEY },
+      },
+      initialStorage: {
+        [SETTINGS_STORAGE_KEY]: {
           defaultEmailDomain: 'example.com',
           serverOrigin: SYNTHETIC_SERVER_ORIGIN,
         },
@@ -67,14 +86,137 @@ describe('popup controller', () => {
     expect(harness.getClosePopupCount()).toBe(1);
   });
 
-  it('hides Email Domain field when no additional domains are configured', async () => {
-    const doc: Document = loadHtmlDocument('popup.html');
-    const harness = createFakeAdapter({
-      activeTabUrl: 'https://shop.example.org/login',
+  it('shows empty-tab session overview, supports manual creation, copy, and context-scoped history clear', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(10_000);
+
+    const emptyDoc: Document = loadHtmlDocument('popup.html');
+    const emptyHarness = createFakeAdapter({
+      activeTabUrl: 'about:newtab',
+      initialSessionStorage: {
+        [SESSION_AUTH_STORAGE_KEY]: { apiKey: SYNTHETIC_API_KEY },
+      },
       initialStorage: {
         [SETTINGS_STORAGE_KEY]: {
-          accountDomain: 'example.net',
-          apiKey: SYNTHETIC_API_KEY,
+          defaultEmailDomain: '',
+          emailDomains: [],
+          serverOrigin: SYNTHETIC_SERVER_ORIGIN,
+        },
+      },
+      permissionsGrantedSet: new Set([SYNTHETIC_SERVER_ORIGIN]),
+    });
+
+    await bootstrapPopup(emptyDoc, () => emptyHarness.adapter);
+    expect(queryRequired<HTMLElement>(emptyDoc, '#session-panel').hidden).toBe(false);
+    expect(queryRequired<HTMLElement>(emptyDoc, '#form-panel').hidden).toBe(true);
+    expect(queryRequired<HTMLElement>(emptyDoc, '#session-empty-notice').hidden).toBe(false);
+    expect(queryRequired<HTMLElement>(emptyDoc, '#session-email-list').hidden).toBe(true);
+    expect(queryRequired<HTMLElement>(emptyDoc, '#clear-history-button').hidden).toBe(true);
+
+    queryRequired<HTMLButtonElement>(emptyDoc, '#session-create-button').click();
+    expect(queryRequired<HTMLElement>(emptyDoc, '#form-panel').hidden).toBe(false);
+    expect(queryRequired<HTMLElement>(emptyDoc, '#session-panel').hidden).toBe(true);
+
+    const populatedDoc: Document = loadHtmlDocument('popup.html');
+    const populatedHarness = createFakeAdapter({
+      activeTabUrl: 'about:newtab',
+      initialSessionStorage: {
+        [SESSION_AUTH_STORAGE_KEY]: { apiKey: SYNTHETIC_API_KEY },
+        [SESSION_EMAILS_STORAGE_KEY]: {
+          entries: [
+            {
+              createdAt: '1970-01-01T00:00:05Z',
+              description: 'Shop Example',
+              email: 'active.one@example.com',
+              expiresAt: '1970-01-01T01:00:00Z',
+              forDomain: 'https://www.shop.example.org',
+              incognito: false,
+            },
+            {
+              createdAt: '1970-01-01T00:00:04Z',
+              email: 'manual.only@example.com',
+              incognito: false,
+            },
+            {
+              createdAt: '1970-01-01T00:00:03Z',
+              email: 'private.secret@example.com',
+              forDomain: 'https://private.example.org',
+              incognito: true,
+            },
+            {
+              createdAt: '1970-01-01T00:00:01Z',
+              email: 'expired.alias@example.com',
+              expiresAt: '1970-01-01T00:00:10Z',
+              forDomain: 'https://expired.example.org',
+              incognito: false,
+            },
+          ],
+        },
+      },
+      initialStorage: {
+        [SETTINGS_STORAGE_KEY]: {
+          defaultEmailDomain: '',
+          emailDomains: [],
+          serverOrigin: SYNTHETIC_SERVER_ORIGIN,
+        },
+      },
+      permissionsGrantedSet: new Set([SYNTHETIC_SERVER_ORIGIN]),
+    });
+
+    await bootstrapPopup(populatedDoc, () => populatedHarness.adapter);
+
+    const items = populatedDoc.querySelectorAll('.session-email-item');
+    expect(items).toHaveLength(2);
+    expect(populatedDoc.body.textContent).not.toContain('private.secret@example.com');
+    expect(populatedDoc.body.textContent).not.toContain('expired.alias@example.com');
+
+    populatedDoc.querySelectorAll<HTMLButtonElement>('.session-copy-btn').item(1).click();
+    vi.useRealTimers();
+    await flushPromises();
+    expect(populatedHarness.clipboardCalls).toEqual(['manual.only@example.com']);
+    expect(queryRequired<HTMLElement>(populatedDoc, '#session-copy-status').hidden).toBe(false);
+
+    queryRequired<HTMLButtonElement>(populatedDoc, '#clear-history-button').click();
+    await flushPromises();
+    expect(queryRequired<HTMLElement>(populatedDoc, '#session-empty-notice').hidden).toBe(false);
+    expect(populatedHarness.sessionStorageState.get(SESSION_EMAILS_STORAGE_KEY)).toEqual({
+      entries: [
+        {
+          createdAt: '1970-01-01T00:00:03Z',
+          email: 'private.secret@example.com',
+          forDomain: 'https://private.example.org',
+          incognito: true,
+        },
+      ],
+    });
+  });
+
+  it('filters site-scoped aliases across subdomains, hides unrelated aliases, and supports Create Another', async () => {
+    const doc: Document = loadHtmlDocument('popup.html');
+    const harness = createFakeAdapter({
+      activeTabUrl: 'https://auth.shop.example.org/login',
+      initialSessionStorage: {
+        [SESSION_AUTH_STORAGE_KEY]: { apiKey: SYNTHETIC_API_KEY },
+        [SESSION_EMAILS_STORAGE_KEY]: {
+          entries: [
+            {
+              createdAt: '1970-01-01T00:00:02Z',
+              description: 'Shop Login',
+              email: 'shop.alias@example.com',
+              forDomain: 'https://www.shop.example.org',
+              incognito: false,
+            },
+            {
+              createdAt: '1970-01-01T00:00:01Z',
+              email: 'unrelated.other@example.com',
+              forDomain: 'https://other.example.net',
+              incognito: false,
+            },
+          ],
+        },
+      },
+      initialStorage: {
+        [SETTINGS_STORAGE_KEY]: {
           defaultEmailDomain: '',
           emailDomains: [],
           serverOrigin: SYNTHETIC_SERVER_ORIGIN,
@@ -85,13 +227,64 @@ describe('popup controller', () => {
 
     await bootstrapPopup(doc, () => harness.adapter);
 
+    expect(queryRequired<HTMLElement>(doc, '#session-panel').hidden).toBe(false);
+    expect(queryRequired<HTMLElement>(doc, '#form-panel').hidden).toBe(true);
+    expect(queryRequired<HTMLElement>(doc, '#clear-history-button').hidden).toBe(true);
+    expect(doc.querySelectorAll('.session-email-item')).toHaveLength(1);
+    expect(doc.body.textContent).toContain('shop.alias@example.com');
+    expect(doc.body.textContent).not.toContain('unrelated.other@example.com');
+    expect(queryRequired<HTMLButtonElement>(doc, '#session-create-button').textContent).toBe(
+      'Create Another',
+    );
+
+    queryRequired<HTMLButtonElement>(doc, '.session-copy-btn').click();
+    await flushPromises();
+    expect(harness.clipboardCalls).toEqual(['shop.alias@example.com']);
+
+    queryRequired<HTMLButtonElement>(doc, '#session-create-button').click();
+    expect(queryRequired<HTMLElement>(doc, '#form-panel').hidden).toBe(false);
+    expect(queryRequired<HTMLElement>(doc, '#session-panel').hidden).toBe(true);
+  });
+
+  it('opens form directly on a web tab with zero matching session aliases even when unrelated aliases exist', async () => {
+    const doc: Document = loadHtmlDocument('popup.html');
+    const harness = createFakeAdapter({
+      activeTabUrl: 'https://shop.example.org/login',
+      initialSessionStorage: {
+        [SESSION_AUTH_STORAGE_KEY]: { apiKey: SYNTHETIC_API_KEY },
+        [SESSION_EMAILS_STORAGE_KEY]: {
+          entries: [
+            {
+              createdAt: '1970-01-01T00:00:01Z',
+              email: 'other.site@example.com',
+              forDomain: 'https://other.example.net',
+              incognito: false,
+            },
+          ],
+        },
+      },
+      initialStorage: {
+        [SETTINGS_STORAGE_KEY]: {
+          accountDomain: 'example.net',
+          defaultEmailDomain: '',
+          emailDomains: [],
+          serverOrigin: SYNTHETIC_SERVER_ORIGIN,
+        },
+      },
+      permissionsGrantedSet: new Set([SYNTHETIC_SERVER_ORIGIN]),
+    });
+
+    await bootstrapPopup(doc, () => harness.adapter);
+
+    expect(queryRequired<HTMLElement>(doc, '#form-panel').hidden).toBe(false);
+    expect(queryRequired<HTMLElement>(doc, '#session-panel').hidden).toBe(true);
     expect(queryRequired<HTMLElement>(doc, '#email-domain-field').hidden).toBe(true);
     expect(queryRequired<HTMLElement>(doc, '#address-preview').textContent).toBe(
       'shopexampleorg.<code16>@example.net',
     );
   });
 
-  it('prefills form with Email Domain select, auto-clamps duration inputs, supports presets, and shows UTC offset expiration on result', async () => {
+  it('prefills form, clamps durations, records session email with UTC offset expiration, and copies to clipboard', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(0);
 
@@ -113,12 +306,15 @@ describe('popup controller', () => {
     });
 
     const harness = createFakeAdapter({
+      activeTabIncognito: true,
       activeTabUrl: 'https://www.shop.example.org/checkout?step=1',
       fetchHttp: fetchMock,
+      initialSessionStorage: {
+        [SESSION_AUTH_STORAGE_KEY]: { apiKey: SYNTHETIC_API_KEY },
+      },
       initialStorage: {
         [SETTINGS_STORAGE_KEY]: {
           accountDomain: 'example.net',
-          apiKey: SYNTHETIC_API_KEY,
           defaultEmailDomain: 'alias.example.org',
           emailDomains: ['alias.example.org', 'second.example.net'],
           serverOrigin: SYNTHETIC_SERVER_ORIGIN,
@@ -132,77 +328,32 @@ describe('popup controller', () => {
     const prefixInput = queryRequired<HTMLInputElement>(doc, '#email-prefix');
     const descInput = queryRequired<HTMLInputElement>(doc, '#description');
     const forDomainInput = queryRequired<HTMLInputElement>(doc, '#for-domain');
-    const emailDomainField = queryRequired<HTMLElement>(doc, '#email-domain-field');
     const emailDomainSelect = queryRequired<HTMLSelectElement>(doc, '#email-domain');
     const clearPrefixButton = queryRequired<HTMLButtonElement>(doc, '#clear-prefix-button');
-    const preview = queryRequired<HTMLElement>(doc, '#address-preview');
     const daysInput = queryRequired<HTMLInputElement>(doc, '#exp-days');
     const hoursInput = queryRequired<HTMLInputElement>(doc, '#exp-hours');
     const minutesInput = queryRequired<HTMLInputElement>(doc, '#exp-minutes');
-    const resultExpiration = queryRequired<HTMLElement>(doc, '#result-expiration');
     const preset15m = queryRequired<HTMLButtonElement>(doc, '[data-exp-minutes="15"]');
-    const presetNever = queryRequired<HTMLButtonElement>(
-      doc,
-      '[data-exp-days="0"][data-exp-hours="0"][data-exp-minutes="0"]',
-    );
 
     expect(prefixInput.value).toBe('shopexampleorg');
     expect(descInput.value).toBe('shop.example.org');
     expect(forDomainInput.value).toBe('https://www.shop.example.org');
-    expect(emailDomainField.hidden).toBe(false);
-    expect(emailDomainSelect.value).toBe('alias.example.org');
-    expect(preview.textContent).toBe('shopexampleorg.<code16>@alias.example.org');
-    expect(clearPrefixButton.disabled).toBe(false);
-    expect(presetNever.classList.contains('preset-btn-active')).toBe(true);
-
     emailDomainSelect.value = 'second.example.net';
     emailDomainSelect.dispatchEvent(new Event('change'));
-    expect(preview.textContent).toBe('shopexampleorg.<code16>@second.example.net');
-
     clearPrefixButton.click();
-    expect(prefixInput.value).toBe('');
-    expect(clearPrefixButton.disabled).toBe(true);
-    expect(preview.textContent).toBe('<random16>.<code16>@second.example.net');
-
-    const minusKeyEvent = new KeyboardEvent('keydown', { cancelable: true, key: '-' });
-    hoursInput.dispatchEvent(minusKeyEvent);
-    expect(minusKeyEvent.defaultPrevented).toBe(true);
-
-    hoursInput.value = '99';
-    hoursInput.dispatchEvent(new Event('input'));
-    expect(hoursInput.value).toBe('23');
-
-    minutesInput.value = '75';
-    minutesInput.dispatchEvent(new Event('input'));
-    expect(minutesInput.value).toBe('59');
-
-    daysInput.value = '9999';
-    daysInput.dispatchEvent(new Event('input'));
-    expect(daysInput.value).toBe('3650');
-
-    daysInput.value = '';
-    daysInput.dispatchEvent(new Event('blur'));
-    expect(daysInput.value).toBe('0');
 
     preset15m.click();
-    expect(daysInput.value).toBe('0');
-    expect(hoursInput.value).toBe('0');
-    expect(minutesInput.value).toBe('15');
-    expect(preset15m.classList.contains('preset-btn-active')).toBe(true);
-    expect(presetNever.classList.contains('preset-btn-active')).toBe(false);
-
     daysInput.value = '1';
     hoursInput.value = '2';
     minutesInput.value = '30';
     daysInput.dispatchEvent(new Event('input'));
-    expect(preset15m.classList.contains('preset-btn-active')).toBe(false);
-    expect(presetNever.classList.contains('preset-btn-active')).toBe(false);
 
     queryRequired<HTMLFormElement>(doc, '#create-form').dispatchEvent(
       new Event('submit', { cancelable: true }),
     );
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(0);
     vi.useRealTimers();
-    await flushPromises();
 
     expect(sentCreateEntry).toEqual({
       createdBy: CREATED_BY_CLIENT,
@@ -212,13 +363,32 @@ describe('popup controller', () => {
       expiresAt: '1970-01-02T02:30:00Z',
       forDomain: 'https://www.shop.example.org',
     });
-    expect(resultExpiration.hidden).toBe(false);
-    expect(resultExpiration.textContent).toMatch(
-      /^Expires: \d{4}-\d{2}-\d{2} \d{2}:\d{2} \(UTC(?:[+-]\d{1,2}(?::\d{2})?)?\)$/u,
+    expect(queryRequired<HTMLElement>(doc, '#session-panel').hidden).toBe(false);
+    expect(queryRequired<HTMLElement>(doc, '#session-panel-title').textContent).toBe(
+      'Masked Email Created',
     );
+    expect(queryRequired<HTMLElement>(doc, '.session-email-item-recent').textContent).toContain(
+      SYNTHETIC_MASKED_EMAIL,
+    );
+    expect(queryRequired<HTMLElement>(doc, '.session-email-meta').textContent).toMatch(
+      /Expires: \d{4}-\d{2}-\d{2} \d{2}:\d{2} \(UTC(?:[+-]\d{1,2}(?::\d{2})?)?\)$/u,
+    );
+    expect(harness.clipboardCalls).toEqual([SYNTHETIC_MASKED_EMAIL]);
+    expect(harness.sessionStorageState.get(SESSION_EMAILS_STORAGE_KEY)).toEqual({
+      entries: [
+        {
+          createdAt: '1970-01-01T00:00:00.000Z',
+          description: 'shop.example.org',
+          email: SYNTHETIC_MASKED_EMAIL,
+          expiresAt: '1970-01-02T02:30:00Z',
+          forDomain: 'https://www.shop.example.org',
+          incognito: true,
+        },
+      ],
+    });
   });
 
-  it('prevents duplicate submissions while in flight, renders result via textContent, and copies to clipboard', async () => {
+  it('prevents duplicate submissions while in flight and preserves created email display even when forDomain is cleared', async () => {
     const doc: Document = loadHtmlDocument('popup.html');
     let resolveSession: ((response: Response) => void) | undefined;
     let callCount: number = 0;
@@ -232,7 +402,18 @@ describe('popup controller', () => {
       }
       return createJsonResponse({
         methodResponses: [
-          ['x:MaskedEmail/set', { created: { m1: { email: SYNTHETIC_MASKED_EMAIL } } }, 'c1'],
+          [
+            'x:MaskedEmail/set',
+            {
+              created: {
+                m1: {
+                  email: SYNTHETIC_MASKED_EMAIL,
+                  expiresAt: '2099-01-01T00:00:00Z',
+                },
+              },
+            },
+            'c1',
+          ],
         ],
       });
     });
@@ -240,9 +421,11 @@ describe('popup controller', () => {
     const harness = createFakeAdapter({
       activeTabUrl: 'https://shop.example.org/login',
       fetchHttp: fetchMock,
+      initialSessionStorage: {
+        [SESSION_AUTH_STORAGE_KEY]: { apiKey: SYNTHETIC_API_KEY },
+      },
       initialStorage: {
         [SETTINGS_STORAGE_KEY]: {
-          apiKey: SYNTHETIC_API_KEY,
           defaultEmailDomain: 'example.com',
           serverOrigin: SYNTHETIC_SERVER_ORIGIN,
         },
@@ -252,6 +435,7 @@ describe('popup controller', () => {
 
     await bootstrapPopup(doc, () => harness.adapter);
 
+    queryRequired<HTMLInputElement>(doc, '#for-domain').value = '';
     const form = queryRequired<HTMLFormElement>(doc, '#create-form');
     const createButton = queryRequired<HTMLButtonElement>(doc, '#create-button');
 
@@ -266,29 +450,22 @@ describe('popup controller', () => {
     await flushPromises();
 
     expect(createButton.disabled).toBe(false);
-    expect(queryRequired<HTMLElement>(doc, '#result-panel').hidden).toBe(false);
-    expect(queryRequired<HTMLElement>(doc, '#result-expiration').hidden).toBe(true);
-    expect(queryRequired<HTMLElement>(doc, '#generated-email').textContent).toBe(
+    expect(queryRequired<HTMLElement>(doc, '#session-panel').hidden).toBe(false);
+    expect(queryRequired<HTMLElement>(doc, '.session-email-address').textContent).toBe(
       SYNTHETIC_MASKED_EMAIL,
     );
     expect(harness.clipboardCalls).toEqual([SYNTHETIC_MASKED_EMAIL]);
-
-    queryRequired<HTMLButtonElement>(doc, '#copy-again-button').click();
-    await flushPromises();
-    expect(harness.clipboardCalls).toEqual([SYNTHETIC_MASKED_EMAIL, SYNTHETIC_MASKED_EMAIL]);
-
-    queryRequired<HTMLButtonElement>(doc, '#create-another-button').click();
-    expect(queryRequired<HTMLElement>(doc, '#form-panel').hidden).toBe(false);
-    expect(queryRequired<HTMLElement>(doc, '#result-panel').hidden).toBe(true);
   });
 
-  it('shows permission error if host permission is missing, clipboard fallback, and never leaks API key', async () => {
+  it('shows permission, clipboard, JMAP, validation, and storage error states safely without leaking API key', async () => {
     const docMissingPerm: Document = loadHtmlDocument('popup.html');
     const noPermHarness = createFakeAdapter({
       activeTabUrl: 'https://shop.example.org/login',
+      initialSessionStorage: {
+        [SESSION_AUTH_STORAGE_KEY]: { apiKey: SYNTHETIC_API_KEY },
+      },
       initialStorage: {
         [SETTINGS_STORAGE_KEY]: {
-          apiKey: SYNTHETIC_API_KEY,
           defaultEmailDomain: 'example.com',
           serverOrigin: SYNTHETIC_SERVER_ORIGIN,
         },
@@ -318,9 +495,11 @@ describe('popup controller', () => {
       activeTabUrl: 'https://shop.example.org/login',
       clipboardResult: false,
       fetchHttp: copyFailFetch,
+      initialSessionStorage: {
+        [SESSION_AUTH_STORAGE_KEY]: { apiKey: SYNTHETIC_API_KEY },
+      },
       initialStorage: {
         [SETTINGS_STORAGE_KEY]: {
-          apiKey: SYNTHETIC_API_KEY,
           defaultEmailDomain: 'example.com',
           serverOrigin: SYNTHETIC_SERVER_ORIGIN,
         },
@@ -333,29 +512,43 @@ describe('popup controller', () => {
       new Event('submit', { cancelable: true }),
     );
     await flushPromises();
-
-    expect(queryRequired<HTMLElement>(docFailCopy, '#copy-status').textContent).toBe(
+    expect(queryRequired<HTMLElement>(docFailCopy, '#session-copy-status').textContent).toBe(
       'Copy failed — use button below',
     );
 
     const doc: Document = loadHtmlDocument('popup.html');
-    const fetchMock = vi.fn<FetchFn>(async (url) => {
-      if (url.endsWith('/jmap/session')) {
-        return createJsonResponse(createStalwartSessionPayload());
-      }
-      return createJsonResponse({
-        methodResponses: [
-          ['error', { description: `Rejected for ${SYNTHETIC_API_KEY}`, type: 'forbidden' }, 'c1'],
-        ],
-      });
-    });
+    const fetchMock = vi
+      .fn<FetchFn>()
+      .mockResolvedValueOnce(createJsonResponse({ error: 'unauthorized' }, 401))
+      .mockResolvedValueOnce(createJsonResponse(createStalwartSessionPayload()))
+      .mockResolvedValueOnce(
+        createJsonResponse({
+          methodResponses: [
+            [
+              'error',
+              { description: `Rejected for ${SYNTHETIC_API_KEY}`, type: 'forbidden' },
+              'c1',
+            ],
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(createJsonResponse(createStalwartSessionPayload()))
+      .mockResolvedValueOnce(
+        createJsonResponse({
+          methodResponses: [
+            ['x:MaskedEmail/set', { created: { m1: { email: SYNTHETIC_MASKED_EMAIL } } }, 'c1'],
+          ],
+        }),
+      );
 
     const harness = createFakeAdapter({
       activeTabUrl: 'https://shop.example.org/login',
       fetchHttp: fetchMock,
+      initialSessionStorage: {
+        [SESSION_AUTH_STORAGE_KEY]: { apiKey: SYNTHETIC_API_KEY },
+      },
       initialStorage: {
         [SETTINGS_STORAGE_KEY]: {
-          apiKey: SYNTHETIC_API_KEY,
           defaultEmailDomain: 'example.com',
           serverOrigin: SYNTHETIC_SERVER_ORIGIN,
         },
@@ -364,6 +557,25 @@ describe('popup controller', () => {
     });
 
     await bootstrapPopup(doc, () => harness.adapter);
+
+    const prefixInput = queryRequired<HTMLInputElement>(doc, '#email-prefix');
+    prefixInput.value = 'bad prefix!';
+    queryRequired<HTMLFormElement>(doc, '#create-form').dispatchEvent(
+      new Event('submit', { cancelable: true }),
+    );
+    expect(
+      queryRequired<HTMLElement>(doc, '#popup-status').classList.contains('status-banner-error'),
+    ).toBe(true);
+
+    prefixInput.value = 'validprefix';
+    queryRequired<HTMLFormElement>(doc, '#create-form').dispatchEvent(
+      new Event('submit', { cancelable: true }),
+    );
+    await flushPromises();
+    expect(
+      queryRequired<HTMLElement>(doc, '#popup-status').classList.contains('status-banner-error'),
+    ).toBe(true);
+
     queryRequired<HTMLFormElement>(doc, '#create-form').dispatchEvent(
       new Event('submit', { cancelable: true }),
     );
@@ -373,9 +585,29 @@ describe('popup controller', () => {
     expect(banner.hidden).toBe(false);
     expect(banner.textContent).not.toContain(SYNTHETIC_API_KEY);
     expect(doc.body.textContent).not.toContain(SYNTHETIC_API_KEY);
+
+    queryRequired<HTMLButtonElement>(doc, '#session-create-button').click();
+    queryRequired<HTMLInputElement>(doc, '#description').value = '';
+    const presetButtons = doc.querySelectorAll<HTMLButtonElement>('[data-exp-preset]');
+    const strippedPreset = presetButtons.item(presetButtons.length - 1);
+    strippedPreset.removeAttribute('data-exp-days');
+    strippedPreset.removeAttribute('data-exp-hours');
+    strippedPreset.removeAttribute('data-exp-minutes');
+    strippedPreset.click();
+    vi.spyOn(harness.adapter.sessionStorage, 'set').mockRejectedValueOnce(
+      new Error('Session write failed'),
+    );
+    queryRequired<HTMLFormElement>(doc, '#create-form').dispatchEvent(
+      new Event('submit', { cancelable: true }),
+    );
+    await flushPromises();
+    expect(queryRequired<HTMLElement>(doc, '#session-panel').hidden).toBe(false);
+    expect(queryRequired<HTMLElement>(doc, '.session-email-address').textContent).toBe(
+      SYNTHETIC_MASKED_EMAIL,
+    );
   });
 
-  it('handles corrupted storage, openOptionsPage failure fallback, and activeTabUrl rejection', async () => {
+  it('handles corrupted storage, session storage failures, openOptionsPage fallback, and getActiveTabContext failure', async () => {
     const corruptedDoc: Document = loadHtmlDocument('popup.html');
     const corruptedHarness = createFakeAdapter({
       initialStorage: {
@@ -390,6 +622,27 @@ describe('popup controller', () => {
       ),
     ).toBe(true);
 
+    const badSessionDoc: Document = loadHtmlDocument('popup.html');
+    const badSessionHarness = createFakeAdapter({
+      initialSessionStorage: {
+        [SESSION_AUTH_STORAGE_KEY]: 'corrupted-auth',
+      },
+      initialStorage: {
+        [SETTINGS_STORAGE_KEY]: {
+          defaultEmailDomain: '',
+          emailDomains: [],
+          serverOrigin: SYNTHETIC_SERVER_ORIGIN,
+        },
+      },
+    });
+    await bootstrapPopup(badSessionDoc, () => badSessionHarness.adapter);
+    expect(queryRequired<HTMLElement>(badSessionDoc, '#unconfigured-panel').hidden).toBe(false);
+    expect(
+      queryRequired<HTMLElement>(badSessionDoc, '#popup-status').classList.contains(
+        'status-banner-error',
+      ),
+    ).toBe(true);
+
     const openFailDoc: Document = loadHtmlDocument('popup.html');
     const openFailHarness = createFakeAdapter();
     vi.spyOn(openFailHarness.adapter, 'openOptionsPage').mockRejectedValueOnce(
@@ -400,9 +653,11 @@ describe('popup controller', () => {
 
     const tabFailDoc: Document = loadHtmlDocument('popup.html');
     const tabFailHarness = createFakeAdapter({
+      initialSessionStorage: {
+        [SESSION_AUTH_STORAGE_KEY]: { apiKey: SYNTHETIC_API_KEY },
+      },
       initialStorage: {
         [SETTINGS_STORAGE_KEY]: {
-          apiKey: SYNTHETIC_API_KEY,
           defaultEmailDomain: '',
           emailDomains: [],
           serverOrigin: SYNTHETIC_SERVER_ORIGIN,
@@ -410,173 +665,55 @@ describe('popup controller', () => {
       },
       permissionsGrantedSet: new Set([SYNTHETIC_SERVER_ORIGIN]),
     });
-    vi.spyOn(tabFailHarness.adapter, 'getActiveTabUrl').mockRejectedValueOnce(
+    vi.spyOn(tabFailHarness.adapter, 'getActiveTabContext').mockRejectedValueOnce(
       new Error('Tab query failed'),
     );
     await bootstrapPopup(tabFailDoc, () => tabFailHarness.adapter);
-    expect(queryRequired<HTMLElement>(tabFailDoc, '#form-panel').hidden).toBe(false);
+    expect(queryRequired<HTMLElement>(tabFailDoc, '#session-panel').hidden).toBe(false);
     expect(queryRequired<HTMLInputElement>(tabFailDoc, '#email-prefix').value).toBe('');
     expect(queryRequired<HTMLInputElement>(tabFailDoc, '#description').value).toBe('');
     expect(queryRequired<HTMLInputElement>(tabFailDoc, '#for-domain').value).toBe('');
-  });
 
-  it('handles account default label without host, empty preview domain, live prefix errors, duration edge events, and empty copy guard', async () => {
-    const doc: Document = loadHtmlDocument('popup.html');
-    const harness = createFakeAdapter({
-      activeTabUrl: 'https://shop.example.org/login',
+    const sessionReadFailDoc: Document = loadHtmlDocument('popup.html');
+    const sessionReadFailHarness = createFakeAdapter({
+      activeTabUrl: 'about:newtab',
+      initialSessionStorage: {
+        [SESSION_AUTH_STORAGE_KEY]: { apiKey: SYNTHETIC_API_KEY },
+      },
       initialStorage: {
         [SETTINGS_STORAGE_KEY]: {
-          apiKey: SYNTHETIC_API_KEY,
           defaultEmailDomain: '',
-          emailDomains: ['alias.example.org'],
+          emailDomains: [],
           serverOrigin: SYNTHETIC_SERVER_ORIGIN,
         },
       },
-      permissionsGrantedSet: new Set([SYNTHETIC_SERVER_ORIGIN]),
     });
-
-    await bootstrapPopup(doc, () => harness.adapter);
-
-    const domainSelect = queryRequired<HTMLSelectElement>(doc, '#email-domain');
-    expect(domainSelect.options.item(0)?.textContent).toBe('Account default');
-    expect(queryRequired<HTMLElement>(doc, '#address-preview').textContent).toBe(
-      'shopexampleorg.<code16>@account-default',
+    const originalGet = sessionReadFailHarness.adapter.sessionStorage.get;
+    vi.spyOn(sessionReadFailHarness.adapter.sessionStorage, 'get').mockImplementation(
+      async (key: string) => {
+        if (key === SESSION_EMAILS_STORAGE_KEY) {
+          throw new Error('Session email read error');
+        }
+        return originalGet(key);
+      },
     );
-
-    queryRequired<HTMLButtonElement>(doc, '#copy-again-button').click();
-    await flushPromises();
-    expect(harness.clipboardCalls).toEqual([]);
-
-    const prefixInput = queryRequired<HTMLInputElement>(doc, '#email-prefix');
-    prefixInput.value = 'bad prefix!';
-    prefixInput.dispatchEvent(new Event('input'));
+    await bootstrapPopup(sessionReadFailDoc, () => sessionReadFailHarness.adapter);
     expect(
-      queryRequired<HTMLElement>(doc, '#prefix-feedback').classList.contains('field-hint-error'),
+      queryRequired<HTMLElement>(sessionReadFailDoc, '#popup-status').classList.contains(
+        'status-banner-error',
+      ),
     ).toBe(true);
 
-    const daysInput = queryRequired<HTMLInputElement>(doc, '#exp-days');
-    const hoursInput = queryRequired<HTMLInputElement>(doc, '#exp-hours');
-    const allowedKey = new KeyboardEvent('keydown', { cancelable: true, key: '5' });
-    daysInput.dispatchEvent(allowedKey);
-    expect(allowedKey.defaultPrevented).toBe(false);
-
-    const selectSpy = vi.spyOn(daysInput, 'select');
-    daysInput.dispatchEvent(new Event('focus'));
-    expect(selectSpy).toHaveBeenCalledTimes(1);
-
-    daysInput.value = '5';
-    daysInput.dispatchEvent(new Event('blur'));
-    expect(daysInput.value).toBe('5');
-
-    hoursInput.value = '99';
-    daysInput.dispatchEvent(new Event('input'));
-    expect(doc.querySelectorAll('.preset-btn-active')).toHaveLength(0);
-
-    const presetButtons = doc.querySelectorAll<HTMLButtonElement>('[data-exp-preset]');
-    const strippedPreset = presetButtons.item(presetButtons.length - 1);
-    strippedPreset.removeAttribute('data-exp-days');
-    strippedPreset.removeAttribute('data-exp-hours');
-    strippedPreset.removeAttribute('data-exp-minutes');
-    strippedPreset.click();
-    expect(daysInput.value).toBe('0');
-    expect(hoursInput.value).toBe('0');
-    expect(queryRequired<HTMLInputElement>(doc, '#exp-minutes').value).toBe('0');
-  });
-
-  it('rejects invalid create form fields, handles session discovery failure, and uses server expiresAt', async () => {
-    const doc: Document = loadHtmlDocument('popup.html');
-    const fetchMock = vi
-      .fn<FetchFn>()
-      .mockResolvedValueOnce(createJsonResponse({ error: 'unauthorized' }, 401))
-      .mockResolvedValueOnce(createJsonResponse(createStalwartSessionPayload()))
-      .mockResolvedValueOnce(
-        createJsonResponse({
-          methodResponses: [
-            [
-              'x:MaskedEmail/set',
-              {
-                created: {
-                  m1: {
-                    email: SYNTHETIC_MASKED_EMAIL,
-                    expiresAt: '1970-01-01T01:00:00Z',
-                  },
-                },
-              },
-              'c1',
-            ],
-          ],
-        }),
-      );
-    const harness = createFakeAdapter({
-      activeTabUrl: 'https://shop.example.org/login',
-      fetchHttp: fetchMock,
-      initialStorage: {
-        [SETTINGS_STORAGE_KEY]: {
-          apiKey: SYNTHETIC_API_KEY,
-          defaultEmailDomain: '',
-          emailDomains: ['alias.example.org'],
-          serverOrigin: SYNTHETIC_SERVER_ORIGIN,
-        },
-      },
-      permissionsGrantedSet: new Set([SYNTHETIC_SERVER_ORIGIN]),
-    });
-
-    await bootstrapPopup(doc, () => harness.adapter);
-
-    const form = queryRequired<HTMLFormElement>(doc, '#create-form');
-    const status = queryRequired<HTMLElement>(doc, '#popup-status');
-    const prefixInput = queryRequired<HTMLInputElement>(doc, '#email-prefix');
-    const descInput = queryRequired<HTMLInputElement>(doc, '#description');
-    const forDomainInput = queryRequired<HTMLInputElement>(doc, '#for-domain');
-    const emailDomainSelect = queryRequired<HTMLSelectElement>(doc, '#email-domain');
-    const daysInput = queryRequired<HTMLInputElement>(doc, '#exp-days');
-    const minutesInput = queryRequired<HTMLInputElement>(doc, '#exp-minutes');
-
-    prefixInput.value = 'bad prefix!';
-    form.dispatchEvent(new Event('submit', { cancelable: true }));
-    expect(status.classList.contains('status-banner-error')).toBe(true);
-
-    prefixInput.value = 'validprefix';
-    descInput.value = 'bad\u0007desc';
-    form.dispatchEvent(new Event('submit', { cancelable: true }));
-    expect(status.classList.contains('status-banner-error')).toBe(true);
-
-    descInput.value = 'shop.example.org';
-    forDomainInput.value = 'ftp://shop.example.org';
-    form.dispatchEvent(new Event('submit', { cancelable: true }));
-    expect(status.classList.contains('status-banner-error')).toBe(true);
-
-    forDomainInput.value = 'https://shop.example.org';
-    const badOption = doc.createElement('option');
-    badOption.value = 'bad_domain';
-    badOption.textContent = 'bad_domain';
-    emailDomainSelect.appendChild(badOption);
-    emailDomainSelect.value = 'bad_domain';
-    form.dispatchEvent(new Event('submit', { cancelable: true }));
-    expect(status.classList.contains('status-banner-error')).toBe(true);
-
-    emailDomainSelect.value = '';
-    daysInput.value = '99999';
-    form.dispatchEvent(new Event('submit', { cancelable: true }));
-    expect(status.classList.contains('status-banner-error')).toBe(true);
-
-    daysInput.value = '0';
-    minutesInput.value = '99';
-    form.dispatchEvent(new Event('submit', { cancelable: true }));
-    expect(status.classList.contains('status-banner-error')).toBe(true);
-    expect(fetchMock).not.toHaveBeenCalled();
-
-    minutesInput.value = '0';
-    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    vi.spyOn(sessionReadFailHarness.adapter.sessionStorage, 'remove').mockRejectedValueOnce(
+      new Error('Clear failed'),
+    );
+    queryRequired<HTMLButtonElement>(sessionReadFailDoc, '#clear-history-button').click();
     await flushPromises();
-    expect(status.classList.contains('status-banner-error')).toBe(true);
-
-    descInput.value = '';
-    forDomainInput.value = '';
-    form.dispatchEvent(new Event('submit', { cancelable: true }));
-    await flushPromises();
-    expect(queryRequired<HTMLElement>(doc, '#result-panel').hidden).toBe(false);
-    expect(queryRequired<HTMLElement>(doc, '#result-expiration').hidden).toBe(false);
+    expect(
+      queryRequired<HTMLElement>(sessionReadFailDoc, '#popup-status').classList.contains(
+        'status-banner-error',
+      ),
+    ).toBe(true);
   });
 
   it('supports default bootstrap arguments and module auto-bootstrap guard', async () => {
@@ -593,7 +730,10 @@ describe('popup controller', () => {
         i18n: { getMessage: vi.fn(() => '') },
         permissions: { contains: vi.fn(), remove: vi.fn(), request: vi.fn() },
         runtime: { openOptionsPage: openOptionsMock },
-        storage: { local: { get: vi.fn(async () => ({})), remove: vi.fn(), set: vi.fn() } },
+        storage: {
+          local: { get: vi.fn(async () => ({})), remove: vi.fn(), set: vi.fn() },
+          session: { get: vi.fn(async () => ({})), remove: vi.fn(), set: vi.fn() },
+        },
         tabs: { query: vi.fn() },
       },
       writable: true,

@@ -3,7 +3,9 @@ import {
   clampDurationInputValue,
   extractTabDefaults,
   formatAddressPreview,
+  formatDisplayOrigin,
   formatLocalExpirationWithOffset,
+  matchesTabDomain,
   normalizeServerOrigin,
   parseDurationField,
   parseExpirationDuration,
@@ -377,5 +379,147 @@ describe('validateGeneratedEmail and formatAddressPreview', () => {
   it('formats live preview for custom and empty prefix/domain', () => {
     expect(formatAddressPreview('shop', 'example.org')).toBe('shop.<code16>@example.org');
     expect(formatAddressPreview('', '')).toBe('<random16>.<code16>@account-default');
+  });
+});
+
+describe('matchesTabDomain and formatDisplayOrigin', () => {
+  it.each([
+    {
+      expected: true,
+      storedForDomain: 'https://www.example.com',
+      tabUrl: 'https://www.example.com/account',
+    },
+    {
+      expected: true,
+      storedForDomain: 'https://www.example.com',
+      tabUrl: 'https://example.com/signup',
+    },
+    {
+      expected: true,
+      storedForDomain: 'http://example.com',
+      tabUrl: 'http://www.example.com/login',
+    },
+    {
+      expected: false,
+      storedForDomain: 'https://example.com',
+      tabUrl: 'http://www.example.com/login',
+    },
+    {
+      expected: false,
+      storedForDomain: 'http://example.com',
+      tabUrl: 'https://example.com/login',
+    },
+    {
+      expected: true,
+      storedForDomain: 'https://www.example.com',
+      tabUrl: 'https://auth.example.com/oauth',
+    },
+    {
+      expected: true,
+      storedForDomain: 'https://shop.example.org',
+      tabUrl: 'https://id.eu.shop.example.org/register',
+    },
+    {
+      expected: true,
+      storedForDomain: 'https://auth.example.com',
+      tabUrl: 'https://example.com/dashboard',
+    },
+    {
+      expected: true,
+      storedForDomain: 'http://192.0.2.1:8080',
+      tabUrl: 'http://192.0.2.1:9090/login',
+    },
+    {
+      expected: true,
+      storedForDomain: 'https://[::1]:8443',
+      tabUrl: 'https://[::1]/app',
+    },
+    {
+      expected: false,
+      storedForDomain: 'https://tenant-a.hosting.example',
+      tabUrl: 'https://tenant-b.hosting.example/login',
+    },
+    {
+      expected: false,
+      storedForDomain: 'https://signup.example.com',
+      tabUrl: 'https://app.example.com/home',
+    },
+    {
+      expected: false,
+      storedForDomain: 'https://example.com',
+      tabUrl: 'https://badexample.com/login',
+    },
+    {
+      expected: false,
+      storedForDomain: 'https://www.com',
+      tabUrl: 'https://example.com',
+    },
+    {
+      expected: true,
+      storedForDomain: 'https://example.com',
+      tabUrl: 'https://example.com./signup',
+    },
+    {
+      expected: false,
+      storedForDomain: 'http://192.0.2.1',
+      tabUrl: 'http://192.0.2.2',
+    },
+    {
+      expected: false,
+      storedForDomain: 'http://192.0.2.1',
+      tabUrl: 'http://example.com',
+    },
+    {
+      expected: false,
+      storedForDomain: 'https://example.com',
+      tabUrl: 'https://[::1]',
+    },
+    {
+      expected: false,
+      storedForDomain: 'http://localhost',
+      tabUrl: 'http://example.com',
+    },
+    {
+      expected: false,
+      storedForDomain: 'https://example.com',
+      tabUrl: 'https://localhost',
+    },
+    {
+      expected: false,
+      storedForDomain: 'http://192.0.2.1',
+      tabUrl: 'http://1.192.0.2.1',
+    },
+    {
+      expected: false,
+      storedForDomain: 'https://example.com',
+      tabUrl: 'about:newtab',
+    },
+    {
+      expected: false,
+      storedForDomain: undefined,
+      tabUrl: 'https://example.com',
+    },
+    {
+      expected: false,
+      storedForDomain: 'https://example.com',
+      tabUrl: undefined,
+    },
+    {
+      expected: false,
+      storedForDomain: 'https://example.com',
+      tabUrl: 'https://.',
+    },
+  ])(
+    'evaluates matchesTabDomain($tabUrl, $storedForDomain) => $expected',
+    ({ expected, storedForDomain, tabUrl }) => {
+      expect(matchesTabDomain(tabUrl, storedForDomain)).toBe(expected);
+    },
+  );
+
+  it('formats display origin without scheme or leading www.', () => {
+    expect(formatDisplayOrigin('https://www.shop.example.org:8443')).toBe('shop.example.org');
+    expect(formatDisplayOrigin('http://example.com')).toBe('example.com');
+    expect(formatDisplayOrigin('about:blank')).toBe('');
+    expect(formatDisplayOrigin(undefined)).toBe('');
   });
 });
